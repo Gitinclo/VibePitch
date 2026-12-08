@@ -45,10 +45,11 @@ See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the complete system diagram, data
 
 ---
 
-## 3. Automated Verification Suites (52 Total Tests)
+## 3. Automated Verification Suites (56 Total Tests)
 
+- **CI/CD Workflow (`.github/workflows/android-ci.yml`)**: Runs Android Lint (`:app:lintDebug`), release Kotlin compilation (`:app:compileReleaseKotlin`), live Firebase Auth + Firestore emulator suites (`node --test firestore.test.js` + `./gradlew :app:testDebugUnitTest`), and debug APK assembly on every push and pull request with least-privilege `contents: read` permissions.
 - **Tier 1 — Firestore Security Rules (`firestore.test.js`, 6 tests)**: Validates zero-trust default-deny, owner isolation across all 4 collections, all 7 `NicheKey` values, shadow/out-of-bounds write rejection, and cross-user access denial.
-- **Tier 2 — Kotlin Unit, Robolectric, Compose & Emulator Suite (`app/src/test/java/com/gitinclo/vibepitch/`, 46 tests)**:
+- **Tier 2 — Kotlin Unit, Robolectric, Compose & Emulator Suite (`app/src/test/java/com/gitinclo/vibepitch/`, 50 tests)**:
   - `PitchAndPlaybookValidationTest.kt` (9 tests) — Niche catalogs, quote math, 35 script combinations, pipeline stages, bounds validator, 100 guardrails catalog.
   - `AuthAndGuestUpgradeTest.kt` (6 tests) — 30-day Guest lifecycle, guest-to-business migration, offline fallback routing, Compose sync/guardrails UI.
   - `VibePitchRepositoryTest.kt` (5 tests) — `AuthGuardState`, `DataResult`, safe empty flows, unauthenticated write guards.
@@ -56,13 +57,14 @@ See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the complete system diagram, data
   - `RealmeHardwareOptimizationTest.kt` (6 tests) — Dimensity A55/UFS thread pinning, `HardwareGovernor` profiles & 90Hz/60Hz thermal fallback, 500 ms ring buffer telemetry, non-blocking cache trim, HUD Compose UI.
   - `Aes256GcmEncryptionTest.kt` (8 tests) — 96-bit nonce uniqueness, AAD tamper `AEADBadTagException`, API 24+ Base64url round-trip & malformed input rejection, PBKDF2 120k floor & key derivation, Firestore error log PII redaction, encrypted `LocalGuestSessionManager` storage at rest, Compliance Hub AES-256-GCM Inspector UI.
   - `PlayVitalsAndDeleteDataTest.kt` (5 tests) — Play Feb 2027 4GB/6GB/8GB RAM/ROM/Bitmap threshold scoring, cache compaction, ViewModel local/cloud deletion & Guest guard, Delete My Data Compose confirmation dialog, Play Vitals HUD card.
+  - `VibePitchEndToEndFlowsTest.kt` (4 tests) — End-to-end ViewModel quote/booking/receipt lifecycle, Brand Studio -> Guest CRM save/stage/delete flow, `LiveDemoScreen` Compose interaction, and 48dp minimum touch-target assertions on badges and brand swatches.
 
 ---
 
 ## 4. Build & Test Commands
 
 ```bash
-# 1. Run Tier 1 Firestore Security Rules + Tier 2 Full Kotlin/Robolectric/Emulator Suite (52 Tests)
+# 1. Run Tier 1 Firestore Security Rules + Tier 2 Full Kotlin/Robolectric/Emulator Suite (56 Tests)
 firebase emulators:exec --only auth,firestore "node --test firestore.test.js && ./gradlew :app:testDebugUnitTest"
 
 # 2. Run Non-Emulator JVM/Robolectric Test Suites Directly
@@ -72,9 +74,13 @@ firebase emulators:exec --only auth,firestore "node --test firestore.test.js && 
   --tests "com.gitinclo.vibepitch.VibePitchRepositoryTest" \
   --tests "com.gitinclo.vibepitch.RealmeHardwareOptimizationTest" \
   --tests "com.gitinclo.vibepitch.Aes256GcmEncryptionTest" \
-  --tests "com.gitinclo.vibepitch.PlayVitalsAndDeleteDataTest"
+  --tests "com.gitinclo.vibepitch.PlayVitalsAndDeleteDataTest" \
+  --tests "com.gitinclo.vibepitch.VibePitchEndToEndFlowsTest"
 
-# 3. Assemble Debug APK
+# 3. Run Android Lint & Release Kotlin Check
+./gradlew :app:lintDebug :app:compileReleaseKotlin
+
+# 4. Assemble Debug APK
 ./gradlew :app:assembleDebug
 ```
 

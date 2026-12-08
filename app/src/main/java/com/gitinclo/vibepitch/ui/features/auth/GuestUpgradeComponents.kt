@@ -47,8 +47,12 @@ import androidx.compose.ui.unit.dp
 import com.gitinclo.vibepitch.data.local.LocalGuestSessionManager
 import com.gitinclo.vibepitch.data.model.GuestLifecycleStatus
 import com.gitinclo.vibepitch.ui.theme.AmberHighlight
+import com.gitinclo.vibepitch.ui.theme.CoolSlateCaption
+import com.gitinclo.vibepitch.ui.theme.DeepSlateSurface
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigo
 import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
+import com.gitinclo.vibepitch.ui.theme.LightMutedText
+import com.gitinclo.vibepitch.ui.theme.MidnightGradientMid
 import com.gitinclo.vibepitch.ui.theme.ObsidianSlate
 
 @Composable
@@ -243,7 +247,7 @@ fun Day30ExpiredLockScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(ObsidianSlate, Color(0xFF152238), ObsidianSlate)
+                    colors = listOf(ObsidianSlate, MidnightGradientMid, ObsidianSlate)
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -251,7 +255,7 @@ fun Day30ExpiredLockScreen(
     ) {
         Card(
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+            colors = CardDefaults.cardColors(containerColor = DeepSlateSurface),
             border = BorderStroke(1.5.dp, AmberHighlight.copy(alpha = 0.6f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -289,7 +293,7 @@ fun Day30ExpiredLockScreen(
                 Text(
                     text = "Your 30-day guest period has ended. All of your prospects, custom demo brands, and captured leads are safely preserved on this device—activate your Permanent Business Account to unlock and sync them to the cloud.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFCBD5E1)
+                    color = CoolSlateCaption
                 )
 
                 Surface(
@@ -313,7 +317,7 @@ fun Day30ExpiredLockScreen(
                             Text(
                                 text = "Saved Prospects",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF94A3B8)
+                                color = LightMutedText
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -326,7 +330,7 @@ fun Day30ExpiredLockScreen(
                             Text(
                                 text = "Captured Leads",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF94A3B8)
+                                color = LightMutedText
                             )
                         }
                     }
@@ -364,7 +368,7 @@ fun Day30ExpiredLockScreen(
                 ) {
                     Text(
                         text = "Back to Sign-In Screen",
-                        color = Color(0xFFCBD5E1)
+                        color = CoolSlateCaption
                     )
                 }
             }

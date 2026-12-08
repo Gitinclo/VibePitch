@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,8 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gitinclo.vibepitch.R
 import com.gitinclo.vibepitch.data.model.CapturedLead
 import com.gitinclo.vibepitch.data.model.NicheKey
 import com.gitinclo.vibepitch.data.model.RevenueStreamMode
@@ -122,7 +125,7 @@ fun DemoSwitcherTopBar(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Loom View", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.presentation_mode_enter), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -359,6 +362,7 @@ fun ServicePackageCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(onClick = onSelect)
             .testTag("service_card_${pkg.id}")
     ) {
@@ -442,10 +446,7 @@ fun LeadReceiptDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = brandAccent)
-            ) {
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = brandAccent)) {
                 Text("Done")
             }
         },
@@ -475,11 +476,7 @@ fun LeadReceiptDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = lead.prospectBusinessName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text(lead.prospectBusinessName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("Customer: ${lead.customerName} (${lead.customerPhone})")
                         Text("Package: ${lead.selectedServiceName}")
                         if (lead.selectedAddOns.isNotBlank()) {

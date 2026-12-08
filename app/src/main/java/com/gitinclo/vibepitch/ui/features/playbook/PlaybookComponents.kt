@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -245,11 +246,12 @@ fun ViewportQaAuditorCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .clickable { qaRemediationChecks[index] = !checked }
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
+                        .padding(vertical = 8.dp, horizontal = 4.dp)
                         .testTag("preship_check_$index"),
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
@@ -346,6 +348,7 @@ fun PlaybookTaskCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(onClick = onToggle)
             .testTag("playbook_task_${task.id}")
     ) {

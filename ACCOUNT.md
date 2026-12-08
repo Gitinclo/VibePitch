@@ -1,13 +1,13 @@
 # Account Lifecycle, Authentication & Access Control (`ACCOUNT.md`)
 
-**Last Updated:** October 10, 2026
+**Last Updated:** December 8, 2026
 
 ## 1. Dual-Mode Account Architecture
 
 VibePitch Studio implements a progressive onboarding model designed to deliver immediate utility on Day 1 while ensuring durable cloud backup and multi-device continuity for long-term commercial users:
 
-1. **Local Guest Account (`LocalGuestSessionManager`)**: Instant on-device workspace requiring zero registration.
-2. **Permanent Business Account (`GoogleAuthHelper` + `VibePitchRepository`)**: Cloud-backed workspace authenticated via Google OAuth and isolated in Firebase Cloud Firestore.
+1. **Local Guest Account (`LocalGuestSessionManager`)**: Instant on-device workspace requiring zero registration, backed by AES-256-GCM encrypted `SharedPreferences`.
+2. **Permanent Business Account (`GoogleAuthManager` + `VibePitchRepository`)**: Cloud-backed workspace authenticated via Google OAuth and isolated in Firebase Cloud Firestore.
 
 ## 2. The 30-Day Guest Account Lifecycle
 
@@ -22,9 +22,9 @@ The guest lifecycle is calculated deterministically from the initial installatio
 ## 3. Authentication Flow (Jetpack `CredentialManager`)
 
 1. The user taps **Upgrade to Business Account** or **Sign in with Google**.
-2. `GoogleAuthHelper` invokes the AndroidX `CredentialManager` API with `GetSignInWithGoogleOption`.
+2. `GoogleAuthManager` invokes the AndroidX `CredentialManager` API with `GetSignInWithGoogleOption` (gracefully handling `NoCredentialException` and user cancellations).
 3. Upon user consent, Google returns a signed OIDC ID Token.
-4. `VibePitchRepository` exchanges the Google ID Token with `FirebaseAuth.getInstance().signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))`.
+4. `GoogleAuthManager` exchanges the Google ID Token with `FirebaseAuth.getInstance().signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))`.
 5. Once authenticated, `FirebaseAuth.currentUser.uid` becomes the immutable owner identifier (`userId`).
 
 ## 4. Automatic Guest-to-Cloud Data Migration (`migrateGuestDataToCloud`)
@@ -48,8 +48,8 @@ VibePitch Studio enforces strict single-tenant owner isolation via Firebase Secu
 - Users can copy individual or complete pipeline summaries and pitch scripts directly to the Android clipboard or share sheet at any time.
 
 ### Deleting Local Guest Data
-- In Guest Mode, open **Playbook / Settings -> Clear Local Guest Workspace** (or clear application storage in Android Settings) to immediately wipe all on-device `SharedPreferences` records.
+- Open **Docs & Compliance Hub (Shield Icon) -> DELETE DATA** (or **PRIVACY**) and confirm **Local Encrypted Guest Storage** erasure, which executes `LocalGuestSessionManager.clearAllGuestData()` and resets local caches immediately.
 
-### Deleting Your Permanent Business Account
-1. While signed in, select **Account -> Delete Permanent Business Account** or email `privacy@vibepitch.studio` from your registered Google email address.
-2. The application deletes all documents under `/users/{uid}` (`prospects`, `leads`, `playbook`, `businessProfile`), revokes the Firebase Authentication user record, and resets the local device workspace.
+### Deleting Your Permanent Business Account Data
+1. While signed in and online, open **Docs & Compliance Hub -> DELETE DATA**, select **Cloud Firestore Account Data** (and optionally **Sign out after cloud deletion**), and confirm permanent deletion.
+2. `VibePitchRepository.deleteAllUserData(uid)` permanently deletes all owner-scoped documents across `/users/{uid}/businessProfile`, `/users/{uid}/prospects`, `/users/{uid}/leads`, and `/users/{uid}/playbook` using zero-trust owner-filtered batches, and reports exact deleted record counts.

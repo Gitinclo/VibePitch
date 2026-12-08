@@ -35,13 +35,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +52,7 @@ import com.gitinclo.vibepitch.performance.GpuRenderScaleMode
 import com.gitinclo.vibepitch.performance.HardwareTelemetryState
 import com.gitinclo.vibepitch.performance.RefreshRateMode
 import com.gitinclo.vibepitch.ui.theme.AmberHighlight
+import com.gitinclo.vibepitch.ui.theme.BrandSwatchRose
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigo
 import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
 import java.util.Locale
@@ -64,7 +65,7 @@ fun HardwareTelemetryTopBarBadge(
 ) {
     val dotColor = when {
         telemetry.isThermalThrottlingActive -> AmberHighlight
-        !telemetry.withinFrameBudget -> Color(0xFFF43F5E)
+        !telemetry.withinFrameBudget -> BrandSwatchRose
         telemetry.targetFps == 60 -> AmberHighlight
         else -> EmeraldConversion
     }
@@ -82,6 +83,7 @@ fun HardwareTelemetryTopBarBadge(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
         border = BorderStroke(1.dp, dotColor.copy(alpha = 0.55f)),
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .semantics { contentDescription = accessibilityDescription }
@@ -277,7 +279,7 @@ fun Realme8HardwareHudDialog(
 
                         // Single-pass flat vector gauge protecting Mali-G57 MC2 fill rate
                         val budgetFraction = (telemetry.lastFrameTimeMs / telemetry.frameBudgetMs).coerceIn(0.05f, 1f)
-                        val barColor = if (telemetry.withinFrameBudget) EmeraldConversion else Color(0xFFF43F5E)
+                        val barColor = if (telemetry.withinFrameBudget) EmeraldConversion else BrandSwatchRose
                         val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
 
                         Canvas(

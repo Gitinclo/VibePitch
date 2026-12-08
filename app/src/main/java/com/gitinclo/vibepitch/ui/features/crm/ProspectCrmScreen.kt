@@ -40,6 +40,7 @@ import com.gitinclo.vibepitch.data.model.NicheKey
 import com.gitinclo.vibepitch.data.model.PipelineStage
 import com.gitinclo.vibepitch.data.model.ProspectProfile
 import com.gitinclo.vibepitch.ui.UiState
+import com.gitinclo.vibepitch.ui.theme.AmberHighlight
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigo
 import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
 
@@ -118,7 +119,7 @@ fun ProspectCrmScreen(
                             label = "Demo Leads",
                             value = "${leads.size}",
                             subtext = "Captured",
-                            accent = Color(0xFFF59E0B),
+                            accent = AmberHighlight,
                             modifier = Modifier.weight(1f)
                         )
                     }

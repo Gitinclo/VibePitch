@@ -22,11 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -34,8 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gitinclo.vibepitch.R
-import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
 import com.gitinclo.vibepitch.ui.theme.AmberHighlight
+import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
+import com.gitinclo.vibepitch.ui.theme.GuestModeSkyAccent
 
 @Composable
 fun StorageSyncStatusDotChip(
@@ -47,7 +48,7 @@ fun StorageSyncStatusDotChip(
     val isSavingLocally = !isDeviceOnline || isGuestMode
     val dotColor = when {
         !isDeviceOnline -> AmberHighlight
-        isGuestMode -> Color(0xFF38BDF8)
+        isGuestMode -> GuestModeSkyAccent
         else -> EmeraldConversion
     }
     val statusLabel = when {
@@ -66,6 +67,7 @@ fun StorageSyncStatusDotChip(
         shape = RoundedCornerShape(50),
         border = BorderStroke(1.dp, dotColor.copy(alpha = 0.45f)),
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .semantics { contentDescription = accessibilityDesc }

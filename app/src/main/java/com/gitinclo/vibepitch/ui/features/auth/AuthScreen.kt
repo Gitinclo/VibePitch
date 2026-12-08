@@ -64,10 +64,15 @@ import com.gitinclo.vibepitch.R
 import com.gitinclo.vibepitch.auth.attemptAutoSignIn
 import com.gitinclo.vibepitch.auth.onGoogleSignInClicked
 import com.gitinclo.vibepitch.ui.features.compliance.ComplianceDocsDialog
+import com.gitinclo.vibepitch.ui.theme.DeepSlateSurface
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigo
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigoLight
 import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
+import com.gitinclo.vibepitch.ui.theme.LightMutedText
+import com.gitinclo.vibepitch.ui.theme.MidnightGradientMid
 import com.gitinclo.vibepitch.ui.theme.ObsidianSlate
+import com.gitinclo.vibepitch.ui.theme.SoftCoralErrorText
+import com.gitinclo.vibepitch.ui.theme.SoftSlateVariant
 
 @Composable
 fun AuthScreen(
@@ -95,7 +100,7 @@ fun AuthScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(ObsidianSlate, Color(0xFF152238), ObsidianSlate)
+                    colors = listOf(ObsidianSlate, MidnightGradientMid, ObsidianSlate)
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing),
@@ -128,7 +133,7 @@ fun AuthScreen(
                     Text(
                         text = "14-DAY VIBE CODING CLIENT PLAYBOOK",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFE2E8F0),
+                        color = SoftSlateVariant,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -143,7 +148,7 @@ fun AuthScreen(
             Text(
                 text = stringResource(R.string.auth_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF94A3B8)
+                color = LightMutedText
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -199,7 +204,7 @@ fun AuthScreen(
                     Text(
                         text = errorMessage!!,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFFCA5A5),
+                        color = SoftCoralErrorText,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
@@ -286,7 +291,7 @@ fun AuthScreen(
             Text(
                 text = stringResource(R.string.guest_account_subtext),
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF94A3B8),
+                color = LightMutedText,
                 textAlign = TextAlign.Center
             )
 
@@ -321,7 +326,7 @@ private fun FeatureBulletRow(
     subtitle: String
 ) {
     Surface(
-        color = Color(0xFF1E293B).copy(alpha = 0.85f),
+        color = DeepSlateSurface.copy(alpha = 0.85f),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -354,7 +359,7 @@ private fun FeatureBulletRow(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8)
+                    color = LightMutedText
                 )
             }
         }

@@ -12,7 +12,9 @@ All notable changes to **VibePitch Studio** (`com.gitinclo.vibepitch`) are docum
   - Added explicit `NoCredentialException` handling in `GoogleAuthManager` and converted all `LocalGuestSessionManager` SharedPreferences writes to AndroidX KTX `prefs.edit { ... }`.
   - Cleared `InlinedApi`, `ObsoleteSdkInt`, and API 34 `TRIM_MEMORY_RUNNING_*` deprecation warnings across `HardwareGovernor` and `VibePitchApp`, and removed unused starter `res/values/colors.xml`.
   - Modularized all production Kotlin files to `<= 500` lines by extracting `FirestorePiiFieldCodec.kt`, `VibePitchAppChrome.kt`, and `PlayVitalsHudCard.kt` (48 Kotlin files, 0 over 500 lines).
-  - Expanded automated verification to **52 passing tests** (6 Firestore rules + 46 JVM/Robolectric/Compose/Emulator tests) and synchronized `ARCHITECTURE.md` (`GoogleAuthManager.kt`), `README.md`, and `AUDIT_REPORT.md`.
+  - Added least-privilege GitHub Actions CI workflow (`.github/workflows/android-ci.yml`) running `:app:lintDebug`, `:app:compileReleaseKotlin`, Firebase Auth/Firestore emulator tests (`firestore.test.js` + `:app:testDebugUnitTest`), and `:app:assembleDebug`.
+  - Unified all 17 remaining inline `Color(0x...)` literals outside `ui/theme/` into semantic theme tokens (`Color.kt`), enforced `48dp` minimum touch targets across custom clickable badges, swatches, and cards, and eliminated all remaining `[UnusedResources]` lint warnings in `strings.xml` (`0` errors, `0` code/resource warnings).
+  - Audited all **1,077** Markdown documentation files (`0` empty docs, `0` broken relative links), synchronized `ACCOUNT.md` and `ARCHITECTURE.md` with `GoogleAuthManager` and in-app Delete My Data, and expanded automated verification to **56 passing tests** (`VibePitchEndToEndFlowsTest.kt`).
 
 ### Added
 - **Google Play Feb 2027 RAM & ROM Vitals Hardening**:
