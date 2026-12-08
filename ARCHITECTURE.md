@@ -54,15 +54,15 @@
 
 | Package | Primary Classes | Responsibility |
 |---|---|---|
-| `auth/` | `AuthGuardState.kt`, `GoogleAuthHelper.kt` | Explicit auth state sealed hierarchy, `DataResult`, Google Sign-In via Jetpack `CredentialManager` |
-| `data/local/` | `LocalGuestSessionManager.kt`, `GuestSessionJsonCodec.kt` | Encrypted UFS 2.1 guest persistence, 30-day lifecycle calculator, local data wipe |
+| `auth/` | `AuthGuardState.kt`, `GoogleAuthManager.kt` | Explicit auth state sealed hierarchy, `DataResult`, Google Sign-In via Jetpack `CredentialManager` (with `NoCredentialException` handling) |
+| `data/local/` | `LocalGuestSessionManager.kt`, `GuestSessionJsonCodec.kt` | Encrypted UFS 2.1 guest persistence (AndroidX KTX `prefs.edit`), 30-day lifecycle calculator, local data wipe |
 | `data/model/` | `VibePitchModels.kt`, `NicheCatalog.kt` | `@Immutable` domain models (`BusinessAccountProfile`, `ProspectProfile`, `CapturedLead`, `PlaybookTask`) & 7-vertical catalog |
-| `data/remote/` | `FirebaseEnvValidator.kt`, `FirestoreErrorHandler.kt`, `NetworkConnectivityObserver.kt` | Runtime Firebase validation, structured Firestore error logging, live connectivity flow |
-| `data/repository/` | `VibePitchRepository.kt`, `UserDataDeletionReport.kt` | Owner-scoped Firestore CRUD, field-level AES-256-GCM PII encryption, guest migration, full account deletion |
+| `data/remote/` | `FirebaseEnvValidator.kt`, `FirestoreErrorHandler.kt`, `NetworkConnectivityObserver.kt` | Runtime Firebase validation, PII-redacted structured Firestore error logging, live connectivity flow |
+| `data/repository/` | `VibePitchRepository.kt`, `FirestorePiiFieldCodec.kt`, `UserDataDeletionReport.kt` | Owner-scoped Firestore CRUD, extracted field-level AES-256-GCM PII codec, guest migration, full account deletion |
 | `domain/` | `VibePitchWorkspaceCoordinator.kt`, `InputBoundsValidator.kt`, `PitchScriptGenerator.kt`, `QuotePricingCalculator.kt`, `VibeCodingGuardrailsCatalog.kt` | Pure domain orchestration, schema bounds validation, 6-part pitch scripts, quote math, 100 guardrails |
 | `performance/` | `HardwareGovernor.kt`, `RealmeHardwareOptimizer.kt`, `PlayMemoryVitalsEvaluator.kt` | Dimensity 700 profile control, 500 ms ring-buffer frame telemetry, 90Hz/60Hz thermal fallback, Play Feb 2027 RAM/ROM Vitals & cache compaction |
-| `security/` | `Aes256GcmCryptoEngine.kt` | `AES/GCM/NoPadding` AEAD engine (`ENCv1:` envelope, 96-bit nonce, 128-bit tag, AAD context binding, PBKDF2-HMAC-SHA256) |
-| `ui/` | `VibePitchApp.kt`, `VibePitchViewModel.kt`, `VibePitchUiState.kt`, `VibePitchViewModelDelegates.kt`, `navigation/`, `theme/`, `features/` | Adaptive Compose UI, Compliance & Delete My Data modals, Hardware Governor HUD, Live Demo, Brand Studio, CRM, Playbook |
+| `security/` | `Aes256GcmCryptoEngine.kt` | API 24+ `AES/GCM/NoPadding` AEAD engine (`ENCv1:` pure-Kotlin Base64url envelope, 96-bit nonce, Keystore randomized IV, 128-bit tag, AAD context binding, PBKDF2-HMAC-SHA256 120k iterations) |
+| `ui/` | `VibePitchApp.kt`, `VibePitchAppChrome.kt`, `VibePitchViewModel.kt`, `VibePitchUiState.kt`, `VibePitchViewModelDelegates.kt`, `navigation/`, `theme/`, `features/` (`PlayVitalsHudCard.kt`, etc.) | Adaptive Compose UI, extracted app chrome & Play Vitals card, Compliance & Delete My Data modals, Hardware Governor HUD, Live Demo, Brand Studio, CRM, Playbook |
 
 ---
 
@@ -86,4 +86,4 @@
   - `4 GB Baseline`: 180 MB FG RAM cap, 90 MB BG cap, 0 MB retained BG bitmaps, 25 MB local ROM cap.
   - `6 GB Mid-Tier`: 250 MB FG RAM cap, 120 MB BG cap, 0 MB retained BG bitmaps, 35 MB local ROM cap.
   - `8 GB+ High-Tier`: 350 MB FG RAM cap, 150 MB BG cap, 0 MB retained BG bitmaps, 50 MB local ROM cap.
-- **Release Hardening**: `isMinifyEnabled = true`, `isShrinkResources = true`, `packaging.jniLibs.useLegacyPackaging = false` (16 KB page alignment), and ProGuard `-assumenosideeffects` stripping of `android.util.Log.v/d/i`.
+- **Release Hardening**: `isMinifyEnabled = true`, `isShrinkResources = true`, `android:allowBackup="false"` with explicit `backup_rules.xml` & `data_extraction_rules.xml` exclusions, `packaging.jniLibs.useLegacyPackaging = false` (16 KB page alignment), and ProGuard `-assumenosideeffects` stripping of `android.util.Log.v/d/i`.

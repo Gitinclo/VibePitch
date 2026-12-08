@@ -2,7 +2,17 @@
 
 All notable changes to **VibePitch Studio** (`com.gitinclo.vibepitch`) are documented in this file.
 
-## [1.1.0] - 2026-12-07
+## [1.1.0] - 2026-12-08
+
+### Security & Audit Hardening
+- **Full Seven-Pillar Repository Audit (`AUDIT_REPORT.md`)**:
+  - Replaced API 26+ `java.util.Base64` in `Aes256GcmCryptoEngine` with a pure-Kotlin RFC 4648 URL-safe Base64 codec (eliminating all 5 `NewApi` Android Lint errors on `minSdk = 24`), enabled Keystore `setRandomizedEncryptionRequired(true)`, and raised `PBKDF2_ITERATIONS` to `120,000`.
+  - Redacted plaintext email addresses from `FirestoreErrorHandler` `Log.e` diagnostic payloads.
+  - Hardened `AndroidManifest.xml` (`android:allowBackup="false"`, removed redundant `MainActivity` label) and populated explicit `backup_rules.xml` and `data_extraction_rules.xml` exclusions for encrypted local preferences, databases, and app files.
+  - Added explicit `NoCredentialException` handling in `GoogleAuthManager` and converted all `LocalGuestSessionManager` SharedPreferences writes to AndroidX KTX `prefs.edit { ... }`.
+  - Cleared `InlinedApi`, `ObsoleteSdkInt`, and API 34 `TRIM_MEMORY_RUNNING_*` deprecation warnings across `HardwareGovernor` and `VibePitchApp`, and removed unused starter `res/values/colors.xml`.
+  - Modularized all production Kotlin files to `<= 500` lines by extracting `FirestorePiiFieldCodec.kt`, `VibePitchAppChrome.kt`, and `PlayVitalsHudCard.kt` (48 Kotlin files, 0 over 500 lines).
+  - Expanded automated verification to **52 passing tests** (6 Firestore rules + 46 JVM/Robolectric/Compose/Emulator tests) and synchronized `ARCHITECTURE.md` (`GoogleAuthManager.kt`), `README.md`, and `AUDIT_REPORT.md`.
 
 ### Added
 - **Google Play Feb 2027 RAM & ROM Vitals Hardening**:

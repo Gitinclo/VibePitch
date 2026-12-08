@@ -1,52 +1,28 @@
 package com.gitinclo.vibepitch.ui
 
+import android.app.Activity
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PeopleAlt
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -54,15 +30,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.gitinclo.vibepitch.R
 import com.gitinclo.vibepitch.auth.signOutUser
 import com.gitinclo.vibepitch.data.local.LocalGuestSessionManager
 import com.gitinclo.vibepitch.data.remote.FirebaseEnvValidator
 import com.gitinclo.vibepitch.data.remote.NetworkConnectivityObserver
-import android.app.Activity
-import android.content.ComponentCallbacks2
-import android.content.res.Configuration
-import androidx.compose.runtime.DisposableEffect
 import com.gitinclo.vibepitch.data.repository.VibePitchRepository
 import com.gitinclo.vibepitch.performance.HardwareGovernor
 import com.gitinclo.vibepitch.ui.features.auth.Day20MilestoneDialog
@@ -72,15 +43,11 @@ import com.gitinclo.vibepitch.ui.features.auth.PermanentBusinessAccountDialog
 import com.gitinclo.vibepitch.ui.features.compliance.ComplianceDocsDialog
 import com.gitinclo.vibepitch.ui.features.crm.OfflineStorageNoticeBanner
 import com.gitinclo.vibepitch.ui.features.crm.ProspectCrmScreen
-import com.gitinclo.vibepitch.ui.features.crm.StorageSyncStatusDotChip
 import com.gitinclo.vibepitch.ui.features.livedemo.LiveDemoScreen
-import com.gitinclo.vibepitch.ui.features.performance.HardwareTelemetryTopBarBadge
 import com.gitinclo.vibepitch.ui.features.performance.Realme8HardwareHudDialog
 import com.gitinclo.vibepitch.ui.features.playbook.PlaybookAndPitchScreen
 import com.gitinclo.vibepitch.ui.features.studio.BrandStudioScreen
-import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VibePitchApp(
     currentUserId: String,
@@ -162,7 +129,7 @@ fun VibePitchApp(
             override fun onConfigurationChanged(newConfig: Configuration) = Unit
             @Deprecated("Deprecated in Java")
             override fun onLowMemory() {
-                hardwareGovernor.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+                hardwareGovernor.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
             }
         }
         appContext.registerComponentCallbacks(callback)
@@ -233,149 +200,36 @@ fun VibePitchApp(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 if (!isPresentationMode) {
-                    TopAppBar(
-                        title = {
-                            val titlePrefix = if (!isGuestMode && !businessProfile?.agencyName.isNullOrBlank()) {
-                                businessProfile?.agencyName!!
+                    VibePitchTopBar(
+                        isGuestMode = isGuestMode,
+                        isDeviceOnline = isDeviceOnline,
+                        businessProfile = businessProfile,
+                        activeBrandName = activeBrand.businessName,
+                        guestStatus = guestStatus,
+                        hardwareTelemetry = hardwareTelemetry,
+                        onOpenHardwareHud = { viewModel.openHardwareHudModal() },
+                        onShowStorageExplanation = viewModel::showMessage,
+                        onOpenComplianceDocs = { viewModel.openComplianceDocsModal() },
+                        onOpenBusinessUpgrade = { viewModel.openBusinessUpgradeModal() },
+                        onSignOutOrExitGuest = {
+                            if (isGuestMode) {
+                                guestSessionManager.exitGuestSession()
                             } else {
-                                "VibePitch Studio"
-                            }
-                            Text(
-                                text = "$titlePrefix • ${activeBrand.businessName}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
-                        actions = {
-                            HardwareTelemetryTopBarBadge(
-                                telemetry = hardwareTelemetry,
-                                onClick = { viewModel.openHardwareHudModal() },
-                                modifier = Modifier.padding(end = 4.dp)
-                            )
-
-                            StorageSyncStatusDotChip(
-                                isDeviceOnline = isDeviceOnline,
-                                isGuestMode = isGuestMode,
-                                onClick = {
-                                    val explanation = when {
-                                        !isDeviceOnline ->
-                                            "Offline Mode: Data is currently being saved to local device storage instead of Firestore."
-                                        isGuestMode ->
-                                            "Guest Mode: Data is saved to local device storage (upgrade anytime to sync to Firestore)."
-                                        else ->
-                                            "Online: Connected and syncing live with Cloud Firestore."
-                                    }
-                                    viewModel.showMessage(explanation)
-                                },
-                                modifier = Modifier.padding(end = 4.dp)
-                            )
-
-                            IconButton(
-                                onClick = { viewModel.openComplianceDocsModal() },
-                                modifier = Modifier.testTag("top_bar_compliance_docs_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shield,
-                                    contentDescription = "Docs & Compliance Hub",
-                                    tint = EmeraldConversion
+                                signOutUser(
+                                    credentialManager = credentialManager,
+                                    scope = coroutineScope
                                 )
                             }
-
-                            FilledTonalButton(
-                                onClick = { viewModel.openBusinessUpgradeModal() },
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .testTag("top_bar_business_account_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isGuestMode) {
-                                        Icons.Default.BusinessCenter
-                                    } else {
-                                        Icons.Default.Verified
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isGuestMode) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        EmeraldConversion
-                                    },
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isGuestMode) {
-                                        "Guest Day ${guestStatus.currentDayNumber}/30"
-                                    } else {
-                                        businessProfile?.agencyName?.take(14) ?: "Business Account"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    if (isGuestMode) {
-                                        guestSessionManager.exitGuestSession()
-                                    } else {
-                                        signOutUser(
-                                            credentialManager = credentialManager,
-                                            scope = coroutineScope
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.testTag("sign_out_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = if (isGuestMode) {
-                                        stringResource(R.string.exit_guest_mode)
-                                    } else {
-                                        stringResource(R.string.sign_out)
-                                    }
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
+                        }
                     )
                 }
             },
             bottomBar = {
                 if (!isPresentationMode && !isWideScreen) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedTab == AppTab.LIVE_DEMO,
-                            onClick = { viewModel.selectTab(AppTab.LIVE_DEMO) },
-                            icon = { Icon(Icons.Default.Calculate, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_live_demo)) },
-                            modifier = Modifier.testTag("nav_tab_live_demo")
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == AppTab.BRAND_STUDIO,
-                            onClick = { viewModel.selectTab(AppTab.BRAND_STUDIO) },
-                            icon = { Icon(Icons.Default.Palette, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_brand_studio)) },
-                            modifier = Modifier.testTag("nav_tab_brand_studio")
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == AppTab.CRM_LEADS,
-                            onClick = { viewModel.selectTab(AppTab.CRM_LEADS) },
-                            icon = { Icon(Icons.Default.PeopleAlt, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_crm)) },
-                            modifier = Modifier.testTag("nav_tab_crm")
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == AppTab.PLAYBOOK,
-                            onClick = { viewModel.selectTab(AppTab.PLAYBOOK) },
-                            icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_playbook)) },
-                            modifier = Modifier.testTag("nav_tab_playbook")
-                        )
-                    }
+                    VibePitchBottomNavigationBar(
+                        selectedTab = selectedTab,
+                        onSelectTab = viewModel::selectTab
+                    )
                 }
             }
         ) { innerPadding ->
@@ -385,36 +239,10 @@ fun VibePitchApp(
                     .padding(innerPadding)
             ) {
                 if (!isPresentationMode && isWideScreen) {
-                    NavigationRail {
-                        NavigationRailItem(
-                            selected = selectedTab == AppTab.LIVE_DEMO,
-                            onClick = { viewModel.selectTab(AppTab.LIVE_DEMO) },
-                            icon = { Icon(Icons.Default.Calculate, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_live_demo)) },
-                            modifier = Modifier.testTag("rail_tab_live_demo")
-                        )
-                        NavigationRailItem(
-                            selected = selectedTab == AppTab.BRAND_STUDIO,
-                            onClick = { viewModel.selectTab(AppTab.BRAND_STUDIO) },
-                            icon = { Icon(Icons.Default.Palette, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_brand_studio)) },
-                            modifier = Modifier.testTag("rail_tab_brand_studio")
-                        )
-                        NavigationRailItem(
-                            selected = selectedTab == AppTab.CRM_LEADS,
-                            onClick = { viewModel.selectTab(AppTab.CRM_LEADS) },
-                            icon = { Icon(Icons.Default.PeopleAlt, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_crm)) },
-                            modifier = Modifier.testTag("rail_tab_crm")
-                        )
-                        NavigationRailItem(
-                            selected = selectedTab == AppTab.PLAYBOOK,
-                            onClick = { viewModel.selectTab(AppTab.PLAYBOOK) },
-                            icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                            label = { Text(stringResource(R.string.nav_playbook)) },
-                            modifier = Modifier.testTag("rail_tab_playbook")
-                        )
-                    }
+                    VibePitchNavigationRail(
+                        selectedTab = selectedTab,
+                        onSelectTab = viewModel::selectTab
+                    )
                 }
 
                 Column(modifier = Modifier.weight(1f)) {

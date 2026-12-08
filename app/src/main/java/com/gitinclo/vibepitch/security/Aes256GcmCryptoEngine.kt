@@ -6,7 +6,6 @@ import java.security.GeneralSecurityException
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStore
 import java.security.SecureRandom
-import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -18,11 +17,13 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Production AES-256-GCM (Galois/Counter Mode) Authenticated Encryption with Associated Data (AEAD) engine.
  *
- * Implements the three critical safeguards:
- * 1. Fresh 96-bit (12-byte) cryptographically random nonce per encryption via [SecureRandom] (never reuses nonces).
+ * Implements four critical safeguards:
+ * 1. Fresh 96-bit (12-byte) cryptographically random nonce per encryption via Android Keystore CSPRNG
+ *    or [SecureRandom] (never reuses nonces).
  * 2. Context binding with Associated Authenticated Data (AAD) so ciphertext cannot be moved across users or records.
- * 3. 256-bit (32-byte) master key backed by Android Keystore TEE/StrongBox with automatic JVM/Robolectric fallback
- *    and optional PBKDF2-HMAC-SHA256 passphrase key derivation.
+ * 3. 256-bit (32-byte) master key backed by Android Keystore TEE/StrongBox with hardware randomized-encryption
+ *    enforcement, automatic JVM/Robolectric fallback, and PBKDF2-HMAC-SHA256 (120,000 iterations) derivation.
+ * 4. Pure Kotlin RFC 4648 URL-safe Base64 (no-padding) codec compatible with Android API 24+ and JVM tests.
  */
 object Aes256GcmCryptoEngine {
 
@@ -39,7 +40,19 @@ object Aes256GcmCryptoEngine {
     const val ENVELOPE_PREFIX = "ENCv1:"
 
     private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
-    private const val PBKDF2_ITERATIONS = 16_384
+    const val PBKDF2_ITERATIONS = 120_000
+
+    private const val BASE64_URL_ALPHABET =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+    private val BASE64_URL_DECODE_TABLE = IntArray(128) { -1 }.apply {
+        for (i in BASE64_URL_ALPHABET.indices) {
+            this[BASE64_URL_ALPHABET[i].code] = i
+        }
+        // Also accept standard Base64 '+' and '/' gracefully if encountered
+        this['+'.code] = 62
+        this['/'.code] = 63
+    }
 
     private val secureRandom = SecureRandom()
 
@@ -106,7 +119,7 @@ object Aes256GcmCryptoEngine {
                         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                         .setKeySize(KEY_SIZE_BITS)
-                        .setRandomizedEncryptionRequired(false)
+                        .setRandomizedEncryptionRequired(true)
                         .build()
                     keyGenerator.init(spec)
                     isHardwareKeystoreBacked = true
@@ -145,18 +158,24 @@ object Aes256GcmCryptoEngine {
     ): String {
         val secretKey = customKey ?: getOrCreateMasterKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val requestedNonce = ByteArray(NONCE_LENGTH_BYTES).also { secureRandom.nextBytes(it) }
 
-        val actualNonce: ByteArray = try {
-            cipher.init(
-                Cipher.ENCRYPT_MODE,
-                secretKey,
-                GCMParameterSpec(AUTH_TAG_LENGTH_BITS, requestedNonce)
-            )
-            requestedNonce
-        } catch (_: InvalidAlgorithmParameterException) {
+        val actualNonce: ByteArray = if (customKey == null && isHardwareKeystoreBacked) {
+            // Android Keystore with setRandomizedEncryptionRequired(true) generates its own hardware 12-byte IV
             cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-            cipher.iv ?: requestedNonce
+            cipher.iv ?: throw GeneralSecurityException("Android Keystore did not return a GCM nonce")
+        } else {
+            val requestedNonce = ByteArray(NONCE_LENGTH_BYTES).also { secureRandom.nextBytes(it) }
+            try {
+                cipher.init(
+                    Cipher.ENCRYPT_MODE,
+                    secretKey,
+                    GCMParameterSpec(AUTH_TAG_LENGTH_BITS, requestedNonce)
+                )
+                requestedNonce
+            } catch (_: InvalidAlgorithmParameterException) {
+                cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+                cipher.iv ?: requestedNonce
+            }
         }
 
         if (!associatedData.isNullOrEmpty()) {
@@ -168,7 +187,7 @@ object Aes256GcmCryptoEngine {
         System.arraycopy(actualNonce, 0, packed, 0, actualNonce.size)
         System.arraycopy(ciphertextWithTag, 0, packed, actualNonce.size, ciphertextWithTag.size)
 
-        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(packed)
+        val encoded = encodeBase64UrlNoPadding(packed)
         return "$ENVELOPE_PREFIX$encoded"
     }
 
@@ -182,7 +201,7 @@ object Aes256GcmCryptoEngine {
         customKey: SecretKey? = null
     ): Result<String> = runCatching {
         val cleanB64 = token.removePrefix(ENVELOPE_PREFIX).trim()
-        val raw = Base64.getUrlDecoder().decode(cleanB64)
+        val raw = decodeBase64Url(cleanB64)
         if (raw.size < NONCE_LENGTH_BYTES + AUTH_TAG_LENGTH_BYTES) {
             throw GeneralSecurityException(
                 "Invalid AES-256-GCM payload length (${raw.size} bytes; minimum ${NONCE_LENGTH_BYTES + AUTH_TAG_LENGTH_BYTES})"
@@ -224,5 +243,88 @@ object Aes256GcmCryptoEngine {
     fun decryptFieldOrPlaintext(value: String, associatedData: String): String {
         if (value.isEmpty() || !isEncryptedToken(value)) return value
         return decrypt(token = value, associatedData = associatedData).getOrElse { value }
+    }
+
+    /**
+     * API 24+ & JVM-safe RFC 4648 URL-safe Base64 encoder (without '=' padding).
+     */
+    internal fun encodeBase64UrlNoPadding(input: ByteArray): String {
+        if (input.isEmpty()) return ""
+        val out = StringBuilder(((input.size + 2) / 3) * 4)
+        var i = 0
+        while (i + 2 < input.size) {
+            val b0 = input[i].toInt() and 0xFF
+            val b1 = input[i + 1].toInt() and 0xFF
+            val b2 = input[i + 2].toInt() and 0xFF
+            out.append(BASE64_URL_ALPHABET[b0 ushr 2])
+            out.append(BASE64_URL_ALPHABET[((b0 and 0x03) shl 4) or (b1 ushr 4)])
+            out.append(BASE64_URL_ALPHABET[((b1 and 0x0F) shl 2) or (b2 ushr 6)])
+            out.append(BASE64_URL_ALPHABET[b2 and 0x3F])
+            i += 3
+        }
+        val remaining = input.size - i
+        if (remaining == 1) {
+            val b0 = input[i].toInt() and 0xFF
+            out.append(BASE64_URL_ALPHABET[b0 ushr 2])
+            out.append(BASE64_URL_ALPHABET[(b0 and 0x03) shl 4])
+        } else if (remaining == 2) {
+            val b0 = input[i].toInt() and 0xFF
+            val b1 = input[i + 1].toInt() and 0xFF
+            out.append(BASE64_URL_ALPHABET[b0 ushr 2])
+            out.append(BASE64_URL_ALPHABET[((b0 and 0x03) shl 4) or (b1 ushr 4)])
+            out.append(BASE64_URL_ALPHABET[(b1 and 0x0F) shl 2])
+        }
+        return out.toString()
+    }
+
+    /**
+     * API 24+ & JVM-safe RFC 4648 URL-safe Base64 decoder (accepting padded or unpadded inputs).
+     */
+    internal fun decodeBase64Url(input: String): ByteArray {
+        val clean = input.trim().trimEnd('=')
+        if (clean.isEmpty()) return ByteArray(0)
+        val mod = clean.length % 4
+        if (mod == 1) {
+            throw IllegalArgumentException("Invalid Base64url length: ${clean.length}")
+        }
+        val outLen = (clean.length / 4) * 3 + when (mod) {
+            2 -> 1
+            3 -> 2
+            else -> 0
+        }
+        val out = ByteArray(outLen)
+        var outIdx = 0
+        var i = 0
+        while (i + 3 < clean.length) {
+            val c0 = decodeBase64Char(clean[i])
+            val c1 = decodeBase64Char(clean[i + 1])
+            val c2 = decodeBase64Char(clean[i + 2])
+            val c3 = decodeBase64Char(clean[i + 3])
+            out[outIdx++] = ((c0 shl 2) or (c1 ushr 4)).toByte()
+            out[outIdx++] = (((c1 and 0x0F) shl 4) or (c2 ushr 2)).toByte()
+            out[outIdx++] = (((c2 and 0x03) shl 6) or c3).toByte()
+            i += 4
+        }
+        if (mod == 2) {
+            val c0 = decodeBase64Char(clean[i])
+            val c1 = decodeBase64Char(clean[i + 1])
+            out[outIdx] = ((c0 shl 2) or (c1 ushr 4)).toByte()
+        } else if (mod == 3) {
+            val c0 = decodeBase64Char(clean[i])
+            val c1 = decodeBase64Char(clean[i + 1])
+            val c2 = decodeBase64Char(clean[i + 2])
+            out[outIdx++] = ((c0 shl 2) or (c1 ushr 4)).toByte()
+            out[outIdx] = (((c1 and 0x0F) shl 4) or (c2 ushr 2)).toByte()
+        }
+        return out
+    }
+
+    private fun decodeBase64Char(ch: Char): Int {
+        val code = ch.code
+        val value = if (code in BASE64_URL_DECODE_TABLE.indices) BASE64_URL_DECODE_TABLE[code] else -1
+        if (value < 0) {
+            throw IllegalArgumentException("Illegal Base64url character: '$ch'")
+        }
+        return value
     }
 }

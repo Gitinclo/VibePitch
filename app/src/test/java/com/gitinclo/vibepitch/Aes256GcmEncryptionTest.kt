@@ -10,9 +10,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.gitinclo.vibepitch.data.local.LocalGuestSessionManager
 import com.gitinclo.vibepitch.data.model.BusinessAccountProfile
 import com.gitinclo.vibepitch.data.model.NicheKey
+import com.gitinclo.vibepitch.data.remote.OperationType
+import com.gitinclo.vibepitch.data.remote.handleFirestoreError
 import com.gitinclo.vibepitch.security.Aes256GcmCryptoEngine
 import com.gitinclo.vibepitch.ui.features.compliance.ComplianceDocsDialog
 import com.gitinclo.vibepitch.ui.theme.VibePitchTheme
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -179,5 +182,59 @@ class Aes256GcmEncryptionTest {
         composeTestRule.onNodeWithTag("aes256_run_live_verify_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("aes256_inspector_status").assertIsDisplayed()
+    }
+
+    @Test
+    fun base64UrlCodec_roundTripsAllByteLengthsAndBinaryPayloadsOnApi24Plus() {
+        assertEquals("", Aes256GcmCryptoEngine.encodeBase64UrlNoPadding(ByteArray(0)))
+        assertEquals(0, Aes256GcmCryptoEngine.decodeBase64Url("").size)
+
+        // Full 0x00..0xFF binary byte range covers URL-safe '-' and '_' characters
+        val fullBinary = ByteArray(256) { it.toByte() }
+        val encodedBinary = Aes256GcmCryptoEngine.encodeBase64UrlNoPadding(fullBinary)
+        assertFalse(encodedBinary.contains('='))
+        assertFalse(encodedBinary.contains('+'))
+        assertFalse(encodedBinary.contains('/'))
+        assertTrue(fullBinary.contentEquals(Aes256GcmCryptoEngine.decodeBase64Url(encodedBinary)))
+
+        // Exercise every length modulo 3 (0, 1, 2) from 1 through 37 bytes
+        for (len in 1..37) {
+            val payload = ByteArray(len) { idx -> ((idx * 37 + len) and 0xFF).toByte() }
+            val encoded = Aes256GcmCryptoEngine.encodeBase64UrlNoPadding(payload)
+            val decoded = Aes256GcmCryptoEngine.decodeBase64Url(encoded)
+            assertTrue("Round-trip failed for length=$len", payload.contentEquals(decoded))
+        }
+
+        // Reject malformed characters and impossible mod-4 == 1 lengths
+        assertTrue(runCatching { Aes256GcmCryptoEngine.decodeBase64Url("abc\$") }.isFailure)
+        assertTrue(runCatching { Aes256GcmCryptoEngine.decodeBase64Url("A") }.isFailure)
+    }
+
+    @Test
+    fun pbkdf2Iterations_enforcesStrongKeyDerivationFloor() {
+        assertTrue(
+            "Expected PBKDF2_ITERATIONS >= 120000, got ${Aes256GcmCryptoEngine.PBKDF2_ITERATIONS}",
+            Aes256GcmCryptoEngine.PBKDF2_ITERATIONS >= 120_000
+        )
+    }
+
+    @Test
+    fun firestoreErrorHandler_redactsPlaintextEmailKeysFromStructuredLogPayload() {
+        val rawJson = handleFirestoreError(
+            exception = IllegalStateException("PERMISSION_DENIED simulated"),
+            operationType = OperationType.GET,
+            path = "users/test_uid/prospects/p1"
+        )
+        val parsed = JSONObject(rawJson)
+        assertEquals("get", parsed.getString("operationType"))
+        assertEquals("users/test_uid/prospects/p1", parsed.getString("path"))
+        assertTrue(parsed.getString("error").contains("PERMISSION_DENIED"))
+
+        val authInfo = parsed.getJSONObject("authInfo")
+        assertFalse("authInfo must not expose plaintext email field", authInfo.has("email"))
+        assertFalse("authInfo must not expose providerInfo email objects", authInfo.has("providerInfo"))
+        assertTrue(authInfo.has("hasAuthenticatedUser"))
+        assertTrue(authInfo.has("hasEmail"))
+        assertTrue(authInfo.has("providerIds"))
     }
 }

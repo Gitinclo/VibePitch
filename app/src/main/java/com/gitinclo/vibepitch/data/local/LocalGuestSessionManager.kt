@@ -2,6 +2,7 @@ package com.gitinclo.vibepitch.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.gitinclo.vibepitch.data.model.BusinessAccountProfile
 import com.gitinclo.vibepitch.data.model.CapturedLead
 import com.gitinclo.vibepitch.data.model.GuestLifecycleStatus
@@ -43,10 +44,10 @@ class LocalGuestSessionManager(context: Context) {
     fun startOrResumeGuestSession(nowMillis: Long = System.currentTimeMillis()): GuestLifecycleStatus {
         val existingStart = prefs.getLong(KEY_GUEST_STARTED_AT, 0L)
         val startMillis = if (existingStart > 0L) existingStart else nowMillis
-        prefs.edit()
-            .putBoolean(KEY_GUEST_ACTIVE, true)
-            .putLong(KEY_GUEST_STARTED_AT, startMillis)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_GUEST_ACTIVE, true)
+            putLong(KEY_GUEST_STARTED_AT, startMillis)
+        }
 
         if (!prefs.contains(KEY_GUEST_PROSPECTS)) {
             saveProspects(NicheCatalog.buildDefaultProspects(GUEST_USER_ID))
@@ -61,7 +62,7 @@ class LocalGuestSessionManager(context: Context) {
     }
 
     fun clearAllGuestData() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
         saveProspects(NicheCatalog.buildDefaultProspects(GUEST_USER_ID))
         saveLeads(emptyList())
         savePlaybookTasks(NicheCatalog.buildDefaultPlaybookTasks(GUEST_USER_ID))
@@ -82,9 +83,9 @@ class LocalGuestSessionManager(context: Context) {
     }
 
     fun exitGuestSession() {
-        prefs.edit()
-            .putBoolean(KEY_GUEST_ACTIVE, false)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_GUEST_ACTIVE, false)
+        }
         _guestStatus.value = computeStatus()
     }
 
@@ -96,9 +97,9 @@ class LocalGuestSessionManager(context: Context) {
 
     fun dismissDay20PromptForToday(nowMillis: Long = System.currentTimeMillis()) {
         val current = computeStatus(nowMillis)
-        prefs.edit()
-            .putInt(KEY_DAY20_DISMISSED_ON_DAY, current.currentDayNumber)
-            .apply()
+        prefs.edit {
+            putInt(KEY_DAY20_DISMISSED_ON_DAY, current.currentDayNumber)
+        }
         _guestStatus.value = computeStatus(nowMillis)
     }
 
@@ -108,9 +109,9 @@ class LocalGuestSessionManager(context: Context) {
             plaintext = rawJson,
             associatedData = buildLocalPrefAad(KEY_PENDING_BUSINESS_PROFILE)
         )
-        prefs.edit()
-            .putString(KEY_PENDING_BUSINESS_PROFILE, encrypted)
-            .apply()
+        prefs.edit {
+            putString(KEY_PENDING_BUSINESS_PROFILE, encrypted)
+        }
     }
 
     fun savePendingBusinessProfile(
@@ -157,11 +158,11 @@ class LocalGuestSessionManager(context: Context) {
     }
 
     fun markGuestMigratedAndDeactivate() {
-        prefs.edit()
-            .putBoolean(KEY_GUEST_ACTIVE, false)
-            .putBoolean(KEY_GUEST_MIGRATED_TO_CLOUD, true)
-            .remove(KEY_PENDING_BUSINESS_PROFILE)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_GUEST_ACTIVE, false)
+            putBoolean(KEY_GUEST_MIGRATED_TO_CLOUD, true)
+            remove(KEY_PENDING_BUSINESS_PROFILE)
+        }
         _guestStatus.value = computeStatus()
     }
 
@@ -335,7 +336,7 @@ class LocalGuestSessionManager(context: Context) {
                 plaintext = encodedJson,
                 associatedData = buildLocalPrefAad(KEY_GUEST_PROSPECTS)
             )
-            prefs.edit().putString(KEY_GUEST_PROSPECTS, encrypted).apply()
+            prefs.edit { putString(KEY_GUEST_PROSPECTS, encrypted) }
         }
     }
 
@@ -355,7 +356,7 @@ class LocalGuestSessionManager(context: Context) {
                 plaintext = encodedJson,
                 associatedData = buildLocalPrefAad(KEY_GUEST_LEADS)
             )
-            prefs.edit().putString(KEY_GUEST_LEADS, encrypted).apply()
+            prefs.edit { putString(KEY_GUEST_LEADS, encrypted) }
         }
     }
 
@@ -375,7 +376,7 @@ class LocalGuestSessionManager(context: Context) {
                 plaintext = encodedJson,
                 associatedData = buildLocalPrefAad(KEY_GUEST_PLAYBOOK)
             )
-            prefs.edit().putString(KEY_GUEST_PLAYBOOK, encrypted).apply()
+            prefs.edit { putString(KEY_GUEST_PLAYBOOK, encrypted) }
         }
     }
 

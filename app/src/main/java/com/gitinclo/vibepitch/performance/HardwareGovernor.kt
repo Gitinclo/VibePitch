@@ -52,6 +52,13 @@ open class HardwareGovernor(
         const val FRAME_BUDGET_90HZ_MS: Float = 11.1f
         const val FRAME_BUDGET_60HZ_MS: Float = 16.6f
         private const val RING_BUFFER_CAPACITY: Int = 64
+        // Numeric equivalents of PowerManager.THERMAL_STATUS_* (API 29) for minSdk 24 safety.
+        private const val THERMAL_STATUS_NONE_VALUE: Int = 0
+        private const val THERMAL_STATUS_LIGHT_VALUE: Int = 1
+        private const val THERMAL_STATUS_MODERATE_VALUE: Int = 2
+        // Numeric equivalent of legacy ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW (10)
+        // for backward compatibility without referencing the API 34-deprecated constant.
+        private const val TRIM_MEMORY_LOW_THRESHOLD: Int = 10
     }
 
     private val _telemetry = MutableStateFlow(
@@ -137,11 +144,11 @@ open class HardwareGovernor(
      * 60Hz thermal fallback (16.6ms) when in [RefreshRateMode.AUTO_90HZ_THERMAL_GUARD].
      */
     fun handleThermalStatusChanged(status: Int) {
-        val throttling = status >= PowerManager.THERMAL_STATUS_MODERATE
+        val throttling = status >= THERMAL_STATUS_MODERATE_VALUE
         val statusLabel = when (status) {
-            PowerManager.THERMAL_STATUS_NONE -> "NOMINAL"
-            PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
-            PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE (60Hz Cap)"
+            THERMAL_STATUS_NONE_VALUE -> "NOMINAL"
+            THERMAL_STATUS_LIGHT_VALUE -> "LIGHT"
+            THERMAL_STATUS_MODERATE_VALUE -> "MODERATE (60Hz Cap)"
             else -> "CRITICAL THROTTLE"
         }
         _telemetry.update { current ->
@@ -208,23 +215,21 @@ open class HardwareGovernor(
             RefreshRateMode.AUTO_90HZ_THERMAL_GUARD -> if (throttling) 60f else 90f
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val display = activity.windowManager.defaultDisplay
-                val matchedMode = display?.supportedModes
-                    ?.filter { it.physicalWidth == 1080 && it.physicalHeight == 2400 }
-                    ?.minByOrNull { abs(it.refreshRate - targetHz) }
-                    ?: display?.supportedModes?.minByOrNull { abs(it.refreshRate - targetHz) }
+        try {
+            val display = activity.windowManager.defaultDisplay
+            val matchedMode = display?.supportedModes
+                ?.filter { it.physicalWidth == 1080 && it.physicalHeight == 2400 }
+                ?.minByOrNull { abs(it.refreshRate - targetHz) }
+                ?: display?.supportedModes?.minByOrNull { abs(it.refreshRate - targetHz) }
 
-                val params = activity.window.attributes
-                if (matchedMode != null) {
-                    params.preferredDisplayModeId = matchedMode.modeId
-                }
-                params.preferredRefreshRate = targetHz
-                activity.window.attributes = params
-            } catch (_: Throwable) {
-                // Safe fallback if window display modes are unavailable in headless tests
+            val params = activity.window.attributes
+            if (matchedMode != null) {
+                params.preferredDisplayModeId = matchedMode.modeId
             }
+            params.preferredRefreshRate = targetHz
+            activity.window.attributes = params
+        } catch (_: Throwable) {
+            // Safe fallback if window display modes are unavailable in headless tests
         }
 
         val is60Hz = targetHz <= 60f
@@ -334,7 +339,7 @@ open class HardwareGovernor(
     }
 
     fun onTrimMemory(level: Int) {
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+        if (level >= TRIM_MEMORY_LOW_THRESHOLD ||
             level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
         ) {
             performMemoryTrim(trimLabel = "SYSTEM_TRIM_$level")
