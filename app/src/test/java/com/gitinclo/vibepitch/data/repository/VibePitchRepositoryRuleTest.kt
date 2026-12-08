@@ -225,6 +225,102 @@ class VibePitchRepositoryRuleTest : FirestoreEmulatorTestBase() {
         }
     }
 
+    @Test
+    fun deleteAllUserData_authenticatedOwner_erasesAllFourSubcollectionsAndPreservesOtherUsers() = runBlocking {
+        val aliceUid = signInTestUser(ALICE_EMAIL)
+        val repo = VibePitchRepository(firestore)
+
+        // Seed all 4 subcollections for Alice
+        withTimeout(DEFAULT_TIMEOUT_MS) {
+            repo.saveBusinessProfile(
+                BusinessAccountProfile(
+                    id = "profile",
+                    userId = aliceUid,
+                    agencyName = "Delete Test Studio",
+                    ownerName = "Alice",
+                    businessEmail = "alice@delete.test",
+                    businessPhone = "555-0142",
+                    primaryNicheKey = NicheKey.HOME_TRADES.key,
+                    websiteUrl = "https://delete.test",
+                    upgradedFromGuest = false
+                )
+            ).getOrThrow()
+            repo.seedStarterDataIfEmpty(aliceUid).getOrThrow()
+            repo.submitLead(
+                CapturedLead(
+                    userId = aliceUid,
+                    prospectId = "p1",
+                    prospectBusinessName = "Delete Target HVAC",
+                    nicheKey = NicheKey.HOME_TRADES.key,
+                    customerName = "Sam Customer",
+                    customerPhone = "555-0190",
+                    customerEmail = "sam@example.com",
+                    preferredDate = "Friday 10am",
+                    selectedServiceName = "AC Tune-Up",
+                    selectedAddOns = "",
+                    unitQuantity = 1L,
+                    estimatedTotal = 199L,
+                    depositAmount = 40L,
+                    notes = "Please erase me"
+                )
+            ).getOrThrow()
+        }
+
+        // Seed a prospect for Bob to verify cross-user isolation
+        val bobUid = signInTestUser(BOB_EMAIL)
+        val bobProspectId = withTimeout(DEFAULT_TIMEOUT_MS) {
+            repo.createProspect(
+                ProspectProfile(
+                    id = "bob_keep_${UUID.randomUUID().toString().take(8)}",
+                    userId = bobUid,
+                    businessName = "Bob Intact Business",
+                    contactName = "Bob",
+                    nicheKey = NicheKey.AUTO_DETAILING.key,
+                    websiteGapNote = "None",
+                    brandColorHex = "#3B82F6",
+                    tagline = "Clean",
+                    depositPercent = 20L,
+                    setupFeeOffer = 250L,
+                    monthlyRetainerOffer = 35L,
+                    stage = PipelineStage.AUDITED.key
+                )
+            ).getOrThrow()
+        }
+
+        // Sign back in as Alice and run deleteAllUserData
+        signInTestUser(ALICE_EMAIL)
+        val report = withTimeout(DEFAULT_TIMEOUT_MS) {
+            repo.deleteAllUserData(aliceUid).getOrThrow()
+        }
+        assertEquals(1, report.businessProfileDeleted)
+        assertTrue(report.prospectsDeleted >= 1)
+        assertTrue(report.leadsDeleted >= 1)
+        assertTrue(report.playbookTasksDeleted >= 1)
+        assertTrue(report.totalDeleted >= 4)
+
+        // Verify Alice's collections are now empty
+        val remainingProspects = withTimeout(FLOW_TIMEOUT_MS) {
+            repo.observeProspects(aliceUid).first()
+        }
+        val remainingLeads = withTimeout(FLOW_TIMEOUT_MS) {
+            repo.observeLeads(aliceUid).first()
+        }
+        val remainingPlaybook = withTimeout(FLOW_TIMEOUT_MS) {
+            repo.observePlaybookTasks(aliceUid).first()
+        }
+        assertTrue(remainingProspects.isEmpty())
+        assertTrue(remainingLeads.isEmpty())
+        assertTrue(remainingPlaybook.isEmpty())
+
+        // Verify Bob's data is completely untouched
+        signInTestUser(BOB_EMAIL)
+        val bobProspect = withTimeout(DEFAULT_TIMEOUT_MS) {
+            repo.getProspectById(bobUid, bobProspectId).getOrThrow()
+        }
+        assertNotNull(bobProspect)
+        assertEquals("Bob Intact Business", bobProspect?.businessName)
+    }
+
     private companion object {
         const val ALICE_EMAIL = "alice@vibepitch.test"
         const val BOB_EMAIL = "bob@vibepitch.test"

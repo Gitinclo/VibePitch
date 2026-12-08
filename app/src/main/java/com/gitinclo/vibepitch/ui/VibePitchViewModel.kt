@@ -65,6 +65,9 @@ class VibePitchViewModel(
     private val _isDeviceOnline = MutableStateFlow(true)
     val isDeviceOnline: StateFlow<Boolean> = _isDeviceOnline.asStateFlow()
 
+    private val _dataDeletionState = MutableStateFlow(UserDataDeletionUiState())
+    val dataDeletionState: StateFlow<UserDataDeletionUiState> = _dataDeletionState.asStateFlow()
+
     val guestStatus: StateFlow<GuestLifecycleStatus> = guestSessionManager.guestStatus
 
     val businessProfileState: StateFlow<BusinessAccountProfile?> =
@@ -125,6 +128,7 @@ class VibePitchViewModel(
     fun openHardwareHudModal() { _showHardwareHudModal.value = true }
     fun closeHardwareHudModal() { _showHardwareHudModal.value = false }
     fun clearDomainCaches() { VibePitchStateTransitions.clearPitchScriptCache() }
+    fun clearDataDeletionStatus() { _dataDeletionState.value = UserDataDeletionUiState() }
     fun setDeviceOnlineStatus(isOnline: Boolean) { _isDeviceOnline.value = isOnline }
     fun dismissDay20Prompt() { guestSessionManager.dismissDay20PromptForToday() }
     fun stageBusinessProfileForGuestUpgrade(profile: BusinessAccountProfile) { guestSessionManager.savePendingBusinessUpgradeDraft(profile) }
@@ -343,5 +347,103 @@ class VibePitchViewModel(
         val brand = _activeBrand.value
         val (sampleTotal, sampleDeposit) = calculateCurrentQuote()
         return VibePitchStateTransitions.buildOrGetPitchScripts(brand, archetype, guardrails, sampleTotal, sampleDeposit)
+    }
+
+    /**
+     * Granular self-service deletion for Google Play Data Safety compliance.
+     * Supports clearing Local Encrypted Guest Storage, Cloud Firestore owner collections, or both.
+     */
+    fun executeDeleteMyData(
+        deleteLocal: Boolean,
+        deleteCloud: Boolean,
+        onCloudDeletionSucceededAndSignOutRequested: (() -> Unit)? = null
+    ) {
+        if (!deleteLocal && !deleteCloud) {
+            _dataDeletionState.value = UserDataDeletionUiState(
+                errorMessage = "Select at least one data source to erase."
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _dataDeletionState.value = UserDataDeletionUiState(isDeleting = true)
+
+            var localCleared = false
+            if (deleteLocal) {
+                guestSessionManager.clearAllGuestData()
+                clearDomainCaches()
+                _activeBrand.value = ActiveDemoBrandState()
+                _quoteState.value = QuoteCalculatorState()
+                localCleared = true
+            }
+
+            if (!deleteCloud) {
+                val msg = "Local encrypted guest storage erased and reset to defaults."
+                _dataDeletionState.value = UserDataDeletionUiState(
+                    isDeleting = false,
+                    localCleared = localCleared,
+                    statusMessage = msg
+                )
+                _snackbarMessage.value = msg
+                return@launch
+            }
+
+            if (isGuestMode || repository == null) {
+                val err = if (localCleared) {
+                    "Local storage erased. Sign in with a Permanent Business Account to delete cloud data."
+                } else {
+                    "Sign in with a Permanent Business Account to delete Cloud Firestore data."
+                }
+                _dataDeletionState.value = UserDataDeletionUiState(
+                    isDeleting = false,
+                    localCleared = localCleared,
+                    errorMessage = err
+                )
+                return@launch
+            }
+
+            if (!_isDeviceOnline.value) {
+                val err = if (localCleared) {
+                    "Local storage erased, but device is offline. Reconnect to delete Cloud Firestore records."
+                } else {
+                    "Device is offline. Reconnect to delete Cloud Firestore records."
+                }
+                _dataDeletionState.value = UserDataDeletionUiState(
+                    isDeleting = false,
+                    localCleared = localCleared,
+                    errorMessage = err
+                )
+                return@launch
+            }
+
+            repository.deleteAllUserData(currentUserId)
+                .onSuccess { report ->
+                    val summary = buildString {
+                        if (localCleared) append("Local storage erased and ")
+                        append("deleted ${report.totalDeleted} Cloud Firestore record(s).")
+                    }
+                    _dataDeletionState.value = UserDataDeletionUiState(
+                        isDeleting = false,
+                        localCleared = localCleared,
+                        cloudDeletedCount = report.totalDeleted,
+                        statusMessage = summary
+                    )
+                    _snackbarMessage.value = summary
+                    onCloudDeletionSucceededAndSignOutRequested?.invoke()
+                }
+                .onFailure { err ->
+                    val detail = err.localizedMessage ?: "Failed to delete Cloud Firestore records."
+                    val msg = if (localCleared) {
+                        "Local storage erased, but cloud deletion failed: $detail"
+                    } else {
+                        "Cloud deletion failed: $detail"
+                    }
+                    _dataDeletionState.value = UserDataDeletionUiState(
+                        isDeleting = false,
+                        localCleared = localCleared,
+                        errorMessage = msg
+                    )
+                }
+        }
     }
 }

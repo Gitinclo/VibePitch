@@ -39,7 +39,12 @@ data class HardwareTelemetryState(
     val lastMemoryTrimLevel: String = "NORMAL",
     val ufsAsyncIoQueueDepth: Int = 0,
     val thermalStatusLabel: String = "NOMINAL",
-    val isThermalThrottlingActive: Boolean = false
+    val isThermalThrottlingActive: Boolean = false,
+    val playVitals: PlayVitalsSnapshot = PlayMemoryVitalsEvaluator.evaluate(
+        totalDeviceRamMb = 4096,
+        foregroundRamMb = 0
+    ),
+    val lastReclaimedCacheKb: Long = 0L
 )
 
 object DimensityCpuScheduler {

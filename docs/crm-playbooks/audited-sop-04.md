@@ -1,0 +1,7 @@
+# CRM Stage SOP — Audited Lead (`AUDITED`) #04: Tagline Framing
+
+- **Pipeline Stage**: `AUDITED`
+- **Screen**: `ProspectCrmScreen` + `VibePitchWorkspaceCoordinator`
+
+## Tactical Procedure
+Execute **Tagline Framing** while a prospect is in `AUDITED`. All stage transitions persist via `VibePitchRepository.updateProspect` (online authenticated) or AES-256-GCM encrypted `LocalGuestSessionManager` (Guest Mode / offline fallback).

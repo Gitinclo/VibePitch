@@ -1,120 +1,86 @@
 # VibePitch Studio
 
-**VibePitch Studio** (`namespace = "com.gitinclo.vibepitch"`, `applicationId = "com.aistudio.vibepitch.kxpqmr"`) is a production-hardened Android mobile sales enablement, live white-label pitch studio, interactive quote calculator, pipeline CRM, and hardware-governed workbench built with Kotlin, Jetpack Compose, and Firebase Firestore. It empowers solo agencies, freelance developers, and AI prototype remediation consultants to pitch, scope, quote, and close clients across 7 high-margin verticals without writing fragile backend payment or raw PII handling code.
+**VibePitch Studio** (`namespace = "com.gitinclo.vibepitch"`, `applicationId = "com.aistudio.vibepitch.kxpqmr"`, `versionName = "1.1.0"`) is a production-hardened Android mobile sales enablement workbench, live white-label pitch studio, interactive quote calculator, pipeline CRM, AES-256-GCM encrypted store, and hardware-governed runtime built with Kotlin (`2.2.10`), Jetpack Compose (`BOM 2024.09.00`), Android Gradle Plugin (`9.1.1`), and Firebase (`BOM 34.17.0`).
 
 ---
 
-## 1. Decomposed Modular Architecture (`com.gitinclo.vibepitch`)
+## 1. Modular Architecture (`com.gitinclo.vibepitch`)
 
-The codebase is organized into focused, single-responsibility packages under `app/src/main/java/com/gitinclo/vibepitch/`:
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the complete system diagram, data flows, and security boundaries.
 
-- **Entry & Navigation (`MainActivity.kt`, `ui/navigation/VibePitchNavGraph.kt`, `ui/VibePitchApp.kt`)**:
-  - `MainActivity.kt` (20 lines) initializes edge-to-edge rendering and hosts `VibePitchNavGraph()`.
-  - `VibePitchNavGraph.kt` manages top-level session state routing between `AuthScreen` and the main workspace via `FirebaseEnvValidator` and `LocalGuestSessionManager`.
-  - `VibePitchApp.kt` orchestrates the adaptive `NavigationBar` / `NavigationRail` shell, real-time offline storage indicator (`StorageSyncStatusDotChip`), `OfflineStorageNoticeBanner`, and the live **Realme 8 5G Hardware Telemetry Badge (`HardwareTelemetryTopBarBadge`)**.
-- **State, Domain & Validation (`ui/VibePitchViewModel.kt`, `ui/VibePitchViewModelDelegates.kt`, `domain/VibePitchWorkspaceCoordinator.kt`, `domain/InputBoundsValidator.kt`)**:
-  - `VibePitchViewModel.kt` (< 300 lines) exposes `@Immutable` `StateFlow` snapshots while delegating domain persistence to `VibePitchWorkspaceCoordinator` and state transitions / memoized pitch-script caching to `VibePitchStateTransitions`.
-  - `InputBoundsValidator.kt` enforces strict character-length and numeric bounds (`0–50,000` setup fee, `0–5,000` monthly retainer, `0–100%` deposit) matching `firestore.rules`.
-- **Hardened Auth & Cloud/Local Repository (`auth/AuthGuardState.kt`, `data/repository/VibePitchRepository.kt`, `data/local/LocalGuestSessionManager.kt`)**:
-  - Replaces runtime `requireUserId()` exceptions with explicit `AuthGuardState` (`Authenticated`, `GuestMode`, `Unauthenticated`), `UnauthenticatedSessionException`, and `DataResult<T>` / `Result<T>` return contracts.
-  - Automatically routes mutations to local UFS 2.1 storage (`LocalGuestSessionManager`) when offline or in Guest Mode, and syncs with Cloud Firestore when online and authenticated.
-- **Realme 8 5G Hardware & Performance Governor (`performance/RealmeHardwareOptimizer.kt`, `ui/features/performance/Realme8HardwareHudDialog.kt`)**:
-  - Dedicated hardware optimization engine tuned for the **MediaTek Dimensity 700 (MT6833)** SoC, **90Hz 1080x2400 IPS LCD**, **ARM Mali-G57 MC2 GPU**, **4GB LPDDR4X RAM baseline**, and **UFS 2.1 storage**.
-- **Feature-Scoped UI Modules (`ui/features/`)**:
-  - `ui/features/auth/` — `AuthScreen.kt`, `GuestUpgradeComponents.kt`, `PermanentBusinessAccountDialog.kt`
-  - `ui/features/livedemo/` — `LiveDemoScreen.kt`, `LiveDemoComponents.kt`
-  - `ui/features/studio/` — `BrandStudioScreen.kt`, `BrandSwatchPricingCard.kt`
-  - `ui/features/crm/` — `ProspectCrmScreen.kt`, `ProspectCrmComponents.kt`, `NetworkStorageStatusComponents.kt`
-  - `ui/features/playbook/` — `PlaybookAndPitchScreen.kt`, `PlaybookComponents.kt`, `VibeGuardrailsExplorerCard.kt`
-  - `ui/features/compliance/` — `ComplianceDocsDialog.kt`
-  - `ui/features/performance/` — `Realme8HardwareHudDialog.kt`
-
----
-
-## 2. Realme 8 5G (Dimensity 700 / 90Hz / 4GB RAM) Hardware Optimization Suite
-
-VibePitch Studio is engineered with the **Realme 8 5G (Android 11–13 / Realme UI 4.0)** as its baseline hardware target:
-
-1. **Cortex-A76 / Cortex-A55 Heterogeneous Thread Pinning (`DimensityCpuScheduler`)**:
-   - Keeps UI/Compose frame traversal on the main thread (scheduled on the two **2.2 GHz Cortex-A76** performance cores).
-   - Routes background workloads to a bounded 6-thread pool (`a55BackgroundDispatcher`) set to `Process.THREAD_PRIORITY_BACKGROUND` so Linux Energy Aware Scheduling (EAS) pins background tasks to the six **2.0 GHz Cortex-A55** efficiency cores.
-   - Routes `LocalGuestSessionManager` JSON encoding and `SharedPreferences` writes through a dedicated single-thread sequential executor (`ufsSequentialIoDispatcher`) so UFS 2.1 disk I/O never blocks the UI thread.
-2. **90Hz Display & Thermal Governor (`RealmeHardwareOptimizer`)**:
-   - Negotiates native `1080x2400` display modes on Realme UI 4.0 by pairing `preferredDisplayModeId` with `preferredRefreshRate` (`90f` or `60f`) on `WindowManager.LayoutParams`.
-   - Samples `Choreographer` frame durations against the **11.1ms (90 FPS)** and **16.6ms (60 FPS)** budgets while throttling UI state emissions to once every **500ms** to prevent secondary recomposition jank.
-   - Binds `PowerManager.OnThermalStatusChangedListener` to automatically step down to a **60Hz Thermal Cap (`16.6ms` budget)** and **720p Fill-Rate Saver** when thermal status reaches `THERMAL_STATUS_MODERATE` or higher.
-3. **ARM Mali-G57 MC2 GPU & Non-Destructive Render Scaling**:
-   - Uses single-pass flat vector `Canvas` gauges in the top-bar badge and HUD dialog to protect dual-core Mali-G57 MC2 fill rate.
-   - Supports toggling between `NATIVE_1080P` (`ASTC + 4x MSAA`) and `SAVER_720P_SCALE` (bypassing MSAA and dropping shader complexity without distorting `1080x2400` Compose layout density).
-4. **4GB LPDDR4X RAM Guardrail & Non-Blocking Cache Eviction**:
-   - Marks all UI and domain models `@Immutable` and enforces `key` + `contentType` recycling on `LazyColumn` items.
-   - Wires `ComponentCallbacks2.onTrimMemory` (`TRIM_MEMORY_RUNNING_LOW`, `TRIM_MEMORY_UI_HIDDEN`) and a manual HUD action to flush memoized pitch script caches (`clearDomainCaches()`) without triggering stop-the-world `System.gc()` pauses.
+- **Entry & Adaptive Shell (`MainActivity.kt`, `ui/navigation/VibePitchNavGraph.kt`, `ui/VibePitchApp.kt`)**:
+  - Single-activity edge-to-edge Jetpack Compose shell with adaptive `NavigationBar` (< 600 dp) / `NavigationRail` (>= 600 dp).
+  - Top bar hosts live **Realme 8 5G Hardware Governor & Play Vitals Telemetry (`HardwareTelemetryTopBarBadge`)**, offline/cloud storage sync indicator (`StorageSyncStatusDotChip`), **Docs & Global Compliance Hub**, and Guest/Business Account controls.
+- **State, Domain & Validation (`ui/VibePitchViewModel.kt`, `ui/VibePitchUiState.kt`, `ui/VibePitchViewModelDelegates.kt`, `domain/VibePitchWorkspaceCoordinator.kt`, `domain/InputBoundsValidator.kt`)**:
+  - Exposes `@Immutable` `StateFlow` snapshots (`UiState`, `ActiveDemoBrandState`, `QuoteCalculatorState`, `UserDataDeletionUiState`).
+  - `InputBoundsValidator` enforces client-side bounds (`0–50,000` setup fee, `0–5,000` monthly retainer, `0–100%` deposit) synchronized with `firestore.rules`.
+- **AES-256-GCM Authenticated Encryption (`security/Aes256GcmCryptoEngine.kt`)**:
+  - `AES/GCM/NoPadding` with 256-bit Android Keystore master key (automatic 256-bit JVM `SecretKeySpec` test fallback + `PBKDF2WithHmacSHA256` passphrase derivation), fresh 96-bit `SecureRandom` nonces, 128-bit GCM tags, and immutable AAD context binding (`ENCv1:` Base64url envelopes).
+  - Transparently encrypts `LocalGuestSessionManager` UFS 2.1 guest storage and sensitive Cloud Firestore PII fields (`businessEmail`, `businessPhone`, `contactName`, `websiteGapNote`, `customerName`, `customerPhone`, `customerEmail`, `notes`).
+- **Hardened Auth, Repository & In-App Delete My Data (`auth/AuthGuardState.kt`, `data/repository/VibePitchRepository.kt`, `data/repository/UserDataDeletionReport.kt`, `data/local/LocalGuestSessionManager.kt`)**:
+  - Google Sign-In via Jetpack `CredentialManager` (`GetSignInWithGoogleOption`); zero anonymous authentication.
+  - Explicit `AuthGuardState` (`Authenticated`, `GuestMode`, `Unauthenticated`) and `Result`/`DataResult` error contracts.
+  - `deleteAllUserData(userId)` permanently deletes all owner-scoped documents across `businessProfile`, `prospects`, `leads`, and `playbook` using zero-trust owner-filtered queries and batched deletes.
+- **Hardware Governor & Play Feb 2027 RAM/ROM Vitals (`performance/HardwareGovernor.kt`, `performance/RealmeHardwareOptimizer.kt`, `performance/PlayMemoryVitalsEvaluator.kt`, `ui/features/performance/Realme8HardwareHudDialog.kt`)**:
+  - Manages MediaTek Dimensity 700 performance profiles (`HIGH_THROUGHPUT_90HZ`, `BALANCED_ADAPTIVE`, `THERMAL_SAVER_60HZ`), 500 ms-throttled 64-sample ring buffer frame telemetry, and automatic/manual 90Hz (`11.1ms`) to 60Hz (`16.6ms`) thermal fallback.
+  - `PlayMemoryVitalsEvaluator` scores runtime foreground RAM, 0 MB retained background bitmap compliance, and local ROM/cache footprint against Google Play Feb 2027 4 GB / 6 GB / 8 GB+ RAM tiers and provides non-blocking cache compaction (`clearAppCacheSafely`).
+- **Compliance & Self-Service Data Safety (`ui/features/compliance/ComplianceDocsDialog.kt`, `ui/features/compliance/DeleteMyDataSection.kt`)**:
+  - Interactive **AES-256-GCM AEAD & AAD Inspector** (live nonce rotation + AAD tamper rejection simulation).
+  - **Data Safety & Delete My Data** flow allowing granular confirmed deletion of Local Encrypted Guest Storage, Cloud Firestore Account Data, and optional post-deletion sign-out.
+- **Release Packaging & Hygiene (`app/build.gradle.kts`, `app/proguard-rules.pro`)**:
+  - `compileSdk = 36`, `targetSdk = 36`, `minSdk = 24`, R8 minification + resource shrinking, 16 KB uncompressed native library packaging (`jniLibs.useLegacyPackaging = false`), and release stripping of `Log.v/d/i`.
 
 ---
 
-## 3. Core Functional Capabilities
+## 2. Core Functional Capabilities
 
 1. **7 Turnkey Vertical Niches (`NicheKey`) across 3 Revenue Streams (`RevenueStreamMode`)**:
-   - **Local Business Solutions**: `HOME_TRADES`, `SALON_AND_CLEANERS`, `DENTAL_AND_TUTORS`, `AUTO_DETAILING`, `BOUTIQUE_FITNESS`
-   - **Freelance & Micro-Tools (Upwork / Fiverr)**: `ECOMMERCE_SHOPIFY`
-   - **Broken AI Prototype Remediation**: `SAAS_AI_REMEDIATION`
-2. **Interactive Quote & Scope Guardrail Engine**:
-   - Real-time calculation of Setup Fees (`0–50,000`), Monthly Retainers (`0–5,000`), and Deposit Splits (`0%–100%`).
-   - Built-in **Scope Guardrails** enforcing third-party offloading for payments (Stripe Payment Links), PII intake (Google Forms / Zero-Trust Cloud Rules), and authentication (Managed Google OAuth).
-3. **6-Part Pitch & Proposal Script Generator (`PitchScriptGenerator`)**:
-   - Generates tailored IG/FB DMs, Upwork/Rescue Proposals, Cold Emails, 90-Second Loom Teleprompter Scripts, Plain-English Scope & Security Agreements, and Post-Delivery Testimonial & Referral requests.
-4. **100 Vibe Coding Agent Guardrails Explorer (`VibeCodingGuardrailsCatalog`)**:
-   - Interactive search, category filter (Categories I–X, Rules 1–100), and 1-tap system prompt exporter for `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, and Markdown checklists.
-5. **30-Day Guest Account to Permanent Business Account Lifecycle + Offline Indicator**:
-   - **Days 1–19**: Frictionless on-device Guest Mode via `LocalGuestSessionManager`.
-   - **Days 20–30**: Dismissible milestone prompt to bind a permanent Google Business Account.
-   - **Day 31+**: Required upgrade gate that automatically migrates all local prospects, leads, playbook progress, and business profile to Cloud Firestore (`migrateGuestDataToCloud`).
-   - **Visual Offline Status Dot**: Top-bar status dot (`StorageSyncStatusDotChip`) and banner (`OfflineStorageNoticeBanner`) indicate when the device is offline and saving to local storage vs. Cloud Firestore.
+   - Local Business: `HOME_TRADES`, `SALON_AND_CLEANERS`, `DENTAL_AND_TUTORS`, `AUTO_DETAILING`, `BOUTIQUE_FITNESS`
+   - Freelance Micro-Tools: `ECOMMERCE_SHOPIFY`
+   - Broken AI Prototype Remediation: `SAAS_AI_REMEDIATION`
+2. **Interactive Quote & Scope Guardrail Engine**: Real-time setup/retainer/deposit math plus external Stripe Payment Links & managed Google OAuth offloading boundaries.
+3. **6-Part Pitch Script Generator (`PitchScriptGenerator`)**: Tailored IG/FB DM, Upwork/Rescue proposal, Cold Email, 90s Loom teleprompter, Scope & Security agreement, and Referral ask.
+4. **100 Vibe Coding Agent Guardrails Explorer (`VibeCodingGuardrailsCatalog`)**: Searchable in-app catalog with 1-tap system prompt export (`CLAUDE.md`, `.cursorrules`, `.windsurfrules`).
+5. **30-Day Guest-to-Cloud Lifecycle**: Days 1–19 local encrypted Guest Mode, Days 20–30 dismissible upgrade milestone, Day 31+ upgrade gate with `migrateGuestDataToCloud`.
 
 ---
 
-## 4. Automated Verification & Production Test Suites (31 Tests)
+## 3. Automated Verification Suites (49 Total Tests)
 
-All test suites reside under `app/src/test/java/com/gitinclo/vibepitch/`:
-
-- **`PitchAndPlaybookValidationTest.kt` (9 tests)**: Validates all 7 `NicheKey` catalogs, `QuotePricingCalculator` math, `PitchScriptGenerator` across all 35 `NicheKey × OfferArchetype` combinations, `PipelineStage` transitions, `InputBoundsValidator` bounds, and the 100-rule `VibeCodingGuardrailsCatalog`.
-- **`AuthAndGuestUpgradeTest.kt` (6 tests)**: Validates the 30-day Guest lifecycle (`Day 1`, `Day 20`, `Day 31`), end-to-end Guest-to-Business-Account migration staging & consumption, offline-to-local-storage fallback routing in `VibePitchViewModel`, and Compose UI rendering of `StorageSyncStatusDotChip`, `OfflineStorageNoticeBanner`, and `VibeGuardrailsExplorerCard`.
-- **`VibePitchRepositoryTest.kt` (5 tests)**: Validates `AuthGuardState` evaluation (`Authenticated`, `GuestMode`, `Unauthenticated`), `DataResult<T>` conversion, safe empty Flow emissions for blank user IDs, and non-crashing `UnauthenticatedSessionException` failure results across all repository write operations.
-- **`VibePitchRepositoryRuleTest.kt` (6 tests) & `firestore.test.js`**: Validates zero-trust owner-isolated `firestore.rules` and repository CRUD operations against the Firebase Local Emulator Suite.
-- **`RealmeHardwareOptimizationTest.kt` (5 tests)**: Validates `DimensityCpuScheduler` A55 background worker threads and UFS 2.1 sequential I/O threads, 500ms-throttled frame telemetry sampling, `THERMAL_STATUS_MODERATE` 60Hz + 720p fallback transitions, non-blocking 4GB RAM cache eviction, and `Realme8HardwareHudDialog` Compose interactions.
+- **Tier 1 — Firestore Security Rules (`firestore.test.js`, 6 tests)**: Validates zero-trust default-deny, owner isolation across all 4 collections, all 7 `NicheKey` values, shadow/out-of-bounds write rejection, and cross-user access denial.
+- **Tier 2 — Kotlin Unit, Robolectric, Compose & Emulator Suite (`app/src/test/java/com/gitinclo/vibepitch/`, 43 tests)**:
+  - `PitchAndPlaybookValidationTest.kt` (9 tests) — Niche catalogs, quote math, 35 script combinations, pipeline stages, bounds validator, 100 guardrails catalog.
+  - `AuthAndGuestUpgradeTest.kt` (6 tests) — 30-day Guest lifecycle, guest-to-business migration, offline fallback routing, Compose sync/guardrails UI.
+  - `VibePitchRepositoryTest.kt` (5 tests) — `AuthGuardState`, `DataResult`, safe empty flows, unauthenticated write guards.
+  - `VibePitchRepositoryRuleTest.kt` (7 tests) — Emulator-verified business profile, prospects, leads, cross-user denial, unauthenticated denial, and owner-scoped `deleteAllUserData` across all 4 collections.
+  - `RealmeHardwareOptimizationTest.kt` (6 tests) — Dimensity A55/UFS thread pinning, `HardwareGovernor` profiles & 90Hz/60Hz thermal fallback, 500 ms ring buffer telemetry, non-blocking cache trim, HUD Compose UI.
+  - `Aes256GcmEncryptionTest.kt` (5 tests) — 96-bit nonce uniqueness, AAD tamper `AEADBadTagException`, PBKDF2 key derivation, encrypted `LocalGuestSessionManager` storage at rest, Compliance Hub AES-256-GCM Inspector UI.
+  - `PlayVitalsAndDeleteDataTest.kt` (5 tests) — Play Feb 2027 4GB/6GB/8GB RAM/ROM/Bitmap threshold scoring, cache compaction, ViewModel local/cloud deletion & Guest guard, Delete My Data Compose confirmation dialog, Play Vitals HUD card.
 
 ---
 
-## 5. Build & Test Commands
+## 4. Build & Test Commands
 
 ```bash
-# 1. Run Tier 1 Firestore Security Rules Emulator Tests
-node --test firestore.test.js
+# 1. Run Tier 1 Firestore Security Rules + Tier 2 Full Kotlin/Robolectric/Emulator Suite (49 Tests)
+firebase emulators:exec --only auth,firestore "node --test firestore.test.js && ./gradlew :app:testDebugUnitTest"
 
-# 2. Run Tier 2 Full Kotlin Unit, Robolectric & Firebase Emulator Suite (31 Tests)
-firebase emulators:exec --only auth,firestore "gradle :app:testDebugUnitTest"
-
-# 3. Run Individual Production Test Suites
-gradle :app:testDebugUnitTest \
+# 2. Run Non-Emulator JVM/Robolectric Test Suites Directly
+./gradlew :app:testDebugUnitTest \
   --tests "com.gitinclo.vibepitch.PitchAndPlaybookValidationTest" \
   --tests "com.gitinclo.vibepitch.AuthAndGuestUpgradeTest" \
   --tests "com.gitinclo.vibepitch.VibePitchRepositoryTest" \
-  --tests "com.gitinclo.vibepitch.RealmeHardwareOptimizationTest"
+  --tests "com.gitinclo.vibepitch.RealmeHardwareOptimizationTest" \
+  --tests "com.gitinclo.vibepitch.Aes256GcmEncryptionTest" \
+  --tests "com.gitinclo.vibepitch.PlayVitalsAndDeleteDataTest"
 
-# 4. Assemble Debug APK
-gradle :app:assembleDebug
+# 3. Assemble Debug APK
+./gradlew :app:assembleDebug
 ```
 
 ---
 
-## 6. Compliance & Governance Documentation
+## 5. Documentation & Extended Knowledge Base (`docs/`)
 
-All repository governance, cybersecurity, and privacy documents are available in the root directory and inside the app via the **Docs & Compliance** button:
-- [`SECURITY.md`](./SECURITY.md) — Vulnerability reporting, encryption, and zero-trust Firestore architecture.
-- [`PRIVACY.md`](./PRIVACY.md) — Global privacy compliance (150+ jurisdictions as of October 10, 2026).
-- [`TERMS_AND_CONDITIONS.md`](./TERMS_AND_CONDITIONS.md) — Commercial usage terms, white-label demo disclaimers, and liability limits.
-- [`ACCOUNT.md`](./ACCOUNT.md) — 30-day Guest lifecycle, Google OAuth binding, RBAC, and account deletion flows.
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — Branching workflow, commit standards, and PR verification requirements.
-- [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) — Contributor Covenant v2.1 community guidelines.
-- [`ROADMAP.md`](./ROADMAP.md) — Q4 2026, 2027, and Long-Term technical milestones.
-- [`GUARDRAILS.md`](./GUARDRAILS.md) — Complete 100 Vibe Coding Agent Guardrails (Categories I–X) with in-app search & `CLAUDE.md` / `.cursorrules` / `.windsurfrules` exporter.
+- Root Governance & Engineering Docs: [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`CHANGELOG.md`](./CHANGELOG.md), [`SECURITY.md`](./SECURITY.md), [`PRIVACY.md`](./PRIVACY.md), [`TERMS_AND_CONDITIONS.md`](./TERMS_AND_CONDITIONS.md), [`ACCOUNT.md`](./ACCOUNT.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md), [`ROADMAP.md`](./ROADMAP.md), [`GUARDRAILS.md`](./GUARDRAILS.md).
+- Extended VibePitch Knowledge Base: [`docs/INDEX.md`](./docs/INDEX.md) — **1,065 structured Markdown guides** across 9 domain libraries (excluded from APK assets for zero runtime/APK size impact).

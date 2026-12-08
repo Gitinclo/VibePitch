@@ -548,6 +548,66 @@ class VibePitchRepository(private val db: FirebaseFirestore? = null) {
         }
     }
 
+    /**
+     * Permanently deletes all owner-scoped documents across the authenticated user's
+     * four Firestore subcollections (businessProfile, prospects, leads, playbook)
+     * in accordance with Google Play Data Safety self-service deletion requirements.
+     */
+    suspend fun deleteAllUserData(userId: String = ""): Result<UserDataDeletionReport> {
+        val firestore = resolveFirestoreInstance().getOrElse { return Result.failure(it) }
+        val resolvedUid = resolveAuthenticatedUserId(userId).getOrElse { return Result.failure(it) }
+        return runCatching {
+            val businessProfileDeleted = deleteOwnerCollection(firestore, resolvedUid, "businessProfile")
+            val prospectsDeleted = deleteOwnerCollection(firestore, resolvedUid, "prospects")
+            val leadsDeleted = deleteOwnerCollection(firestore, resolvedUid, "leads")
+            val playbookTasksDeleted = deleteOwnerCollection(firestore, resolvedUid, "playbook")
+            UserDataDeletionReport(
+                businessProfileDeleted = businessProfileDeleted,
+                prospectsDeleted = prospectsDeleted,
+                leadsDeleted = leadsDeleted,
+                playbookTasksDeleted = playbookTasksDeleted
+            )
+        }
+    }
+
+    private suspend fun deleteOwnerCollection(
+        firestore: FirebaseFirestore,
+        uid: String,
+        collectionName: String
+    ): Int {
+        val path = "users/$uid/$collectionName"
+        val snapshot = try {
+            firestore.collection("users").document(uid).collection(collectionName)
+                .whereEqualTo("userId", uid)
+                .get()
+                .await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            throw e
+        }
+
+        val docs = snapshot.documents
+        if (docs.isEmpty()) return 0
+
+        for (chunk in docs.chunked(400)) {
+            val batch = firestore.batch()
+            for (doc in chunk) {
+                batch.delete(doc.reference)
+            }
+            try {
+                batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                handleFirestoreError(e, OperationType.DELETE, path)
+                throw e
+            }
+        }
+        return docs.size
+    }
+
     private fun buildCollectionAad(userId: String, collection: String): String =
         "users/$userId/$collection"
 

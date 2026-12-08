@@ -55,10 +55,17 @@ open class HardwareGovernor(
     }
 
     private val _telemetry = MutableStateFlow(
-        HardwareTelemetryState(
-            ramUsedMb = currentHeapUsedMb(),
-            ramMaxMb = currentHeapMaxMb()
-        )
+        run {
+            val initialHeapMb = currentHeapUsedMb()
+            HardwareTelemetryState(
+                ramUsedMb = initialHeapMb,
+                ramMaxMb = currentHeapMaxMb(),
+                playVitals = PlayMemoryVitalsEvaluator.collectDeviceSnapshot(
+                    context = context,
+                    foregroundRamMb = initialHeapMb
+                )
+            )
+        }
     )
     val telemetry: StateFlow<HardwareTelemetryState> = _telemetry.asStateFlow()
 
@@ -279,6 +286,10 @@ open class HardwareGovernor(
             val (avgMs, p95Ms) = computeRingBufferStats(fallbackMs = durationMs)
             val usedMb = currentHeapUsedMb()
             val maxMb = currentHeapMaxMb()
+            val vitals = PlayMemoryVitalsEvaluator.collectDeviceSnapshot(
+                context = context,
+                foregroundRamMb = usedMb
+            )
             _telemetry.update { state ->
                 state.copy(
                     lastFrameTimeMs = durationMs,
@@ -287,7 +298,8 @@ open class HardwareGovernor(
                     withinFrameBudget = durationMs <= state.frameBudgetMs,
                     ramUsedMb = usedMb,
                     ramMaxMb = maxMb,
-                    ufsAsyncIoQueueDepth = DimensityCpuScheduler.pendingUfsIoTasks
+                    ufsAsyncIoQueueDepth = DimensityCpuScheduler.pendingUfsIoTasks,
+                    playVitals = vitals
                 )
             }
         }
@@ -330,16 +342,41 @@ open class HardwareGovernor(
     }
 
     /**
-     * Evicts domain caches without invoking blocking System.gc() pauses that would exceed the 11.1ms frame budget.
+     * Evicts domain caches and ephemeral app cache files without invoking blocking System.gc() pauses
+     * that would exceed the 11.1ms 90Hz frame budget.
      */
-    fun performMemoryTrim(trimLabel: String = "MANUAL_4GB_PURGE") {
+    fun performMemoryTrim(trimLabel: String = "MANUAL_4GB_PURGE"): Long {
         onClearDomainCaches()
+        val reclaimedBytes = PlayMemoryVitalsEvaluator.clearAppCacheSafely(context)
+        val reclaimedKb = reclaimedBytes / 1024L
         val usedMb = currentHeapUsedMb()
+        val vitals = PlayMemoryVitalsEvaluator.collectDeviceSnapshot(
+            context = context,
+            foregroundRamMb = usedMb
+        )
         _telemetry.update {
             it.copy(
                 ramUsedMb = usedMb,
                 lastMemoryTrimLevel = trimLabel,
-                ufsAsyncIoQueueDepth = DimensityCpuScheduler.pendingUfsIoTasks
+                ufsAsyncIoQueueDepth = DimensityCpuScheduler.pendingUfsIoTasks,
+                playVitals = vitals,
+                lastReclaimedCacheKb = reclaimedKb
+            )
+        }
+        return reclaimedKb
+    }
+
+    fun refreshPlayVitals() {
+        val usedMb = currentHeapUsedMb()
+        val vitals = PlayMemoryVitalsEvaluator.collectDeviceSnapshot(
+            context = context,
+            foregroundRamMb = usedMb
+        )
+        _telemetry.update {
+            it.copy(
+                ramUsedMb = usedMb,
+                ramMaxMb = currentHeapMaxMb(),
+                playVitals = vitals
             )
         }
     }

@@ -130,3 +130,13 @@ data class PitchScriptItem(
     val title: String,
     val body: String
 )
+
+@Immutable
+data class UserDataDeletionUiState(
+    val isDeleting: Boolean = false,
+    val localCleared: Boolean = false,
+    val cloudDeletedCount: Int? = null,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
+)
+

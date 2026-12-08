@@ -1,0 +1,13 @@
+# Pitch Script — Dental Clinics & Private Tutors × Broken AI Prototype Rescue (Scope & Deposit Offer Sheet)
+
+- **NicheKey**: `DENTAL_AND_TUTORS`
+- **OfferArchetype**: `AI_PROTOTYPE_RESCUE`
+- **Channel**: Scope & Deposit Offer Sheet
+
+## Script Framework
+> Generated in-app by `PitchScriptGenerator` and cached via `VibePitchStateTransitions`.
+
+1. **Micro-Problem Hook**: Call out the specific mobile quoting or lead-capture gap observed on the prospect's site.
+2. **Interactive Proof**: Show the customized **Broken AI Prototype Rescue** prototype pre-branded for **Dental Clinics & Private Tutors**.
+3. **De-Risked Scope**: External Stripe Payment Links, zero-trust Firestore/Google OAuth boundaries, and a 14-day support window.
+4. **Clear Call to Action**: Confirm setup deposit split and go-live target.

@@ -126,6 +126,7 @@ fun VibePitchApp(
     val showBusinessUpgradeModal by viewModel.showBusinessUpgradeModal.collectAsStateWithLifecycle()
     val showComplianceDocsModal by viewModel.showComplianceDocsModal.collectAsStateWithLifecycle()
     val showHardwareHudModal by viewModel.showHardwareHudModal.collectAsStateWithLifecycle()
+    val dataDeletionState by viewModel.dataDeletionState.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -538,7 +539,31 @@ fun VibePitchApp(
 
     if (showComplianceDocsModal) {
         ComplianceDocsDialog(
-            onDismiss = { viewModel.closeComplianceDocsModal() }
+            onDismiss = {
+                viewModel.clearDataDeletionStatus()
+                viewModel.closeComplianceDocsModal()
+            },
+            isGuestMode = isGuestMode,
+            isDeviceOnline = isDeviceOnline,
+            deletionState = dataDeletionState,
+            onExecuteDeleteMyData = { deleteLocal, deleteCloud, signOutAfterCloud ->
+                viewModel.executeDeleteMyData(
+                    deleteLocal = deleteLocal,
+                    deleteCloud = deleteCloud,
+                    onCloudDeletionSucceededAndSignOutRequested = if (signOutAfterCloud && !isGuestMode) {
+                        {
+                            viewModel.closeComplianceDocsModal()
+                            signOutUser(
+                                credentialManager = credentialManager,
+                                scope = coroutineScope
+                            )
+                        }
+                    } else {
+                        null
+                    }
+                )
+            },
+            onClearDeletionStatus = viewModel::clearDataDeletionStatus
         )
     }
 
@@ -554,8 +579,8 @@ fun VibePitchApp(
                 viewModel.showMessage("Mali-G57 GPU set to ${scaleMode.label}")
             },
             onPerformMemoryTrim = {
-                hardwareGovernor.performMemoryTrim()
-                viewModel.showMessage("4GB LPDDR4X cache purge complete • Zero UI stall")
+                val reclaimedKb = hardwareGovernor.performMemoryTrim()
+                viewModel.showMessage("Play Vitals cache trim complete (${reclaimedKb} KB reclaimed) • Zero UI stall")
             },
             onDismiss = { viewModel.closeHardwareHudModal() },
             onSelectPerformanceProfile = { profile ->

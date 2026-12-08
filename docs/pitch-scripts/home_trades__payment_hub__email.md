@@ -1,0 +1,13 @@
+# Pitch Script — Home Trades (HVAC, Plumbing, Electrical) × Contact & Payment Links Hub (Cold Outreach Email)
+
+- **NicheKey**: `HOME_TRADES`
+- **OfferArchetype**: `CONTACT_PAYMENT_SITE`
+- **Channel**: Cold Outreach Email
+
+## Script Framework
+> Generated in-app by `PitchScriptGenerator` and cached via `VibePitchStateTransitions`.
+
+1. **Micro-Problem Hook**: Call out the specific mobile quoting or lead-capture gap observed on the prospect's site.
+2. **Interactive Proof**: Show the customized **Contact & Payment Links Hub** prototype pre-branded for **Home Trades (HVAC, Plumbing, Electrical)**.
+3. **De-Risked Scope**: External Stripe Payment Links, zero-trust Firestore/Google OAuth boundaries, and a 14-day support window.
+4. **Clear Call to Action**: Confirm setup deposit split and go-live target.

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gitinclo.vibepitch.security.Aes256GcmCryptoEngine
+import com.gitinclo.vibepitch.ui.UserDataDeletionUiState
 import com.gitinclo.vibepitch.ui.theme.AmberHighlight
 import com.gitinclo.vibepitch.ui.theme.ElectricIndigo
 import com.gitinclo.vibepitch.ui.theme.EmeraldConversion
@@ -83,12 +84,22 @@ enum class ComplianceDocTab(
     PRIVACY(
         label = "PRIVACY",
         fileName = "PRIVACY.md",
-        summaryTitle = "150+ Country Privacy Compliance (Oct 10, 2026)",
+        summaryTitle = "150+ Country Privacy Compliance & Self-Service Deletion",
         content = """
             • Aligned with GDPR, UK GDPR, CCPA/CPRA, India DPDP Act, Brazil LGPD, China PIPL, Canada PIPEDA, Australia Privacy Act, and ISO/IEC 27701.
             • Guest Mode (Days 1–30): 100% on-device AES-256-GCM encrypted storage via LocalGuestSessionManager; zero cloud transmission.
             • Permanent Business Account: Syncs only your agency profile, B2B prospects, leads, and playbook tasks under /users/{uid} with field-level AES-256-GCM PII encryption.
-            • Global User Rights: Full access, rectification, JSON export, and permanent deletion within 72 hours.
+            • Global User Rights: Full access, rectification, and instant in-app self-service deletion for local and cloud records below.
+        """.trimIndent()
+    ),
+    DATA_SAFETY(
+        label = "DELETE DATA",
+        fileName = "PRIVACY.md",
+        summaryTitle = "Google Play Data Safety & In-App Delete My Data",
+        content = """
+            • Transparent Inventory: Only the agency profile, B2B prospects, captured demo leads, and 14-day playbook checklist you author are stored.
+            • Zero Third-Party Ad Trackers: No advertising identifiers, no cross-app tracking, and no raw credit card storage.
+            • Instant Granular Erasure: Wipe on-device AES-256-GCM guest storage and/or permanently delete all owner-scoped Cloud Firestore collections directly below.
         """.trimIndent()
     ),
     TERMS(
@@ -164,7 +175,12 @@ enum class ComplianceDocTab(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComplianceDocsDialog(
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isGuestMode: Boolean = true,
+    isDeviceOnline: Boolean = true,
+    deletionState: UserDataDeletionUiState = UserDataDeletionUiState(),
+    onExecuteDeleteMyData: (deleteLocal: Boolean, deleteCloud: Boolean, signOutAfterCloud: Boolean) -> Unit = { _, _, _ -> },
+    onClearDeletionStatus: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(ComplianceDocTab.README) }
 
@@ -248,6 +264,16 @@ fun ComplianceDocsDialog(
 
                         if (selectedTab == ComplianceDocTab.AES_256_GCM) {
                             Aes256GcmInspectorCard()
+                        }
+
+                        if (selectedTab == ComplianceDocTab.DATA_SAFETY || selectedTab == ComplianceDocTab.PRIVACY) {
+                            DeleteMyDataSection(
+                                isGuestMode = isGuestMode,
+                                isDeviceOnline = isDeviceOnline,
+                                deletionState = deletionState,
+                                onExecuteDeleteMyData = onExecuteDeleteMyData,
+                                onClearDeletionStatus = onClearDeletionStatus
+                            )
                         }
                     }
                 }
